@@ -1,4 +1,4 @@
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/results_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
@@ -13,7 +13,7 @@ class VotePage extends StatefulWidget {
     super.key,
   });
 
-  final MockGroupStore store;
+  final GroupRepository store;
   final LunchGroup group;
   final String memberName;
 
@@ -25,6 +25,8 @@ class _VotePageState extends State<VotePage> {
   String? _selectedRestaurant;
   String? _selectedDish;
   var _choosingDish = false;
+  var _isSubmitting = false;
+  String? _errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -39,10 +41,10 @@ class _VotePageState extends State<VotePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PageHeading(
-            eyebrow: _choosingDish ? 'ROUND 02 · THE ORDER' : 'ROUND 01 · THE PLACE',
-            title: _choosingDish
-                ? 'What are you craving?'
-                : 'Pick the place.',
+            eyebrow: _choosingDish
+                ? 'ROUND 02 · THE ORDER'
+                : 'ROUND 01 · THE PLACE',
+            title: _choosingDish ? 'What are you craving?' : 'Pick the place.',
             subtitle: _choosingDish
                 ? 'Choose a dish from ${restaurant!.name}.'
                 : 'Hey ${widget.memberName}, choose the restaurant you’d be happy to eat at.',
@@ -88,10 +90,10 @@ class _VotePageState extends State<VotePage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              key: ValueKey(
-                _choosingDish ? 'vote-submit' : 'vote-continue',
-              ),
-              onPressed: _choosingDish
+              key: ValueKey(_choosingDish ? 'vote-submit' : 'vote-continue'),
+              onPressed: _isSubmitting
+                  ? null
+                  : _choosingDish
                   ? _selectedDish == null
                         ? null
                         : _submitVote
@@ -115,6 +117,14 @@ class _VotePageState extends State<VotePage> {
               ),
             ),
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              key: const ValueKey('vote-error'),
+              style: const TextStyle(color: Color(0xFFFFC7C7)),
+            ),
+          ],
         ],
       ),
     );
@@ -175,9 +185,7 @@ class _VotePageState extends State<VotePage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: restaurant.dishes
-                    .map(
-                      (dish) => _dishLabel(dish),
-                    )
+                    .map((dish) => _dishLabel(dish))
                     .toList(),
               ),
             ],
@@ -221,9 +229,7 @@ class _VotePageState extends State<VotePage> {
                 ),
               ),
               Icon(
-                isSelected
-                    ? Icons.check_circle_rounded
-                    : Icons.circle_outlined,
+                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: const Color(0xFF315EC4),
               ),
             ],
@@ -242,29 +248,39 @@ class _VotePageState extends State<VotePage> {
       ),
       child: Text(
         dish,
-        style: const TextStyle(
-          color: Color(0xFF35517D),
-          fontSize: 12,
-        ),
+        style: const TextStyle(color: Color(0xFF35517D), fontSize: 12),
       ),
     );
   }
 
-  void _submitVote() {
-    widget.store.recordVote(
-      inviteCode: widget.group.inviteCode,
-      memberName: widget.memberName,
-      restaurantName: _selectedRestaurant!,
-      dishName: _selectedDish!,
-    );
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => ResultsPage(
-          store: widget.store,
-          group: widget.group,
-          memberName: widget.memberName,
+  Future<void> _submitVote() async {
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      final updatedGroup = await widget.store.recordVote(
+        inviteCode: widget.group.inviteCode,
+        memberName: widget.memberName,
+        restaurantName: _selectedRestaurant!,
+        dishName: _selectedDish!,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => ResultsPage(
+            store: widget.store,
+            group: updatedGroup,
+            memberName: widget.memberName,
+          ),
         ),
-      ),
-    );
+      );
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not save your vote: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 }

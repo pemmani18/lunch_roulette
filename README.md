@@ -1,21 +1,60 @@
 # Lunch Roulette
 
-A Flutter mock app for helping a group decide where to eat and what to order.
+A Flutter app for helping a group decide where to eat and what to order. Supabase
+provides email/password authentication and shared group and vote storage.
 
-## Try it
+## Backend architecture
 
-1. Choose **Create a group** and enter a group name, restaurants, and comma-separated dishes.
-2. Share the generated six-character invite code.
-3. Join the group with a name and code, then vote for a restaurant and one of its dishes.
-4. Review the current restaurant and dish tallies. A member can change their vote or let another person vote.
+- Flutter UI depends on the `GroupRepository` interface. `SupabaseGroupRepository`
+  is the production implementation; `MockGroupStore` keeps widget/unit tests local.
+- Supabase Auth identifies each account. A user's vote is unique per group and
+  tied to the authenticated user ID, so changing the display name cannot create
+  another vote.
+- PostgreSQL stores groups, restaurants, dishes, and votes. Group creation and
+  vote changes are transactional database functions; one vote per account/group
+  is enforced by a primary key.
+- Row Level Security is enabled for every table. The client cannot query or
+  mutate tables directly; authenticated clients can execute only the narrow
+  functions used by the app. Group lookup returns vote totals, not voter names
+  or email addresses.
+- Invite codes are 10 hexadecimal characters. Anyone who has a code can view its
+  options and aggregate results, so share codes only with the intended group.
 
-This prototype keeps groups and votes in memory on the current device. Invite codes do not sync across devices and data is lost when the app restarts.
+The migration is
+[`supabase/migrations/20261213000000_lunch_groups.sql`](supabase/migrations/20261213000000_lunch_groups.sql).
 
-## Run
+## Configure Supabase
+
+1. Create a Supabase project, enable **Email** authentication, and require email
+   confirmation so account-based vote identities are verified. The app asks
+   users to confirm before signing in.
+2. Link this repository to that project and apply the migration:
+
+   ```sh
+   supabase login
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase db push
+   ```
+
+3. The app includes this project's public URL and publishable key as defaults,
+   so local and hosted builds work without hosting-specific build variables.
+   These client values are public by design; database safety comes from RLS and
+   the restricted database functions. Never put a `service_role` or other
+   secret in the Flutter app. For local overrides, `.supabase.env.json` is
+   git-ignored:
+
+   ```sh
+   flutter run
+   flutter build web
+   ```
+
+To override the defaults, pass `--dart-define-from-file=.supabase.env.json` to
+either command. The publishable key is not a substitute for database policies.
+
+## Run and test
 
 ```sh
 flutter pub get
-flutter run
+flutter test
+flutter analyze
 ```
-
-Run the widget and store tests with `flutter test`.

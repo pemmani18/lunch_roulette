@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 class JoinGroupPage extends StatefulWidget {
   const JoinGroupPage({required this.store, super.key});
 
-  final MockGroupStore store;
+  final GroupRepository store;
 
   @override
   State<JoinGroupPage> createState() => _JoinGroupPageState();
@@ -18,6 +18,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
   final _inviteCodeController = TextEditingController();
   final _memberNameController = TextEditingController();
   String? _errorMessage;
+  var _isSubmitting = false;
 
   @override
   void dispose() {
@@ -40,14 +41,14 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
           ),
           const SizedBox(height: 32),
           _inputCard(
-            label: 'Six-character invite code',
+            label: '10-character invite code',
             child: TextField(
               key: const ValueKey('join-code-field'),
               controller: _inviteCodeController,
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                LengthLimitingTextInputFormatter(6),
+                FilteringTextInputFormatter.allow(RegExp('[A-Fa-f0-9]')),
+                LengthLimitingTextInputFormatter(10),
               ],
               style: const TextStyle(
                 color: Color(0xFF173FA6),
@@ -56,11 +57,11 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
                 letterSpacing: 5,
               ),
               decoration: const InputDecoration(
-                hintText: 'e.g. 8K2MNP',
+                hintText: 'e.g. 3FA92C7D10',
                 border: InputBorder.none,
                 counterText: '',
               ),
-              maxLength: 6,
+              maxLength: 10,
               onChanged: (_) => _clearError(),
             ),
           ),
@@ -95,7 +96,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
             width: double.infinity,
             child: FilledButton.icon(
               key: const ValueKey('join-submit'),
-              onPressed: _joinGroup,
+              onPressed: _isSubmitting ? null : _joinGroup,
               icon: const Icon(Icons.arrow_forward_rounded),
               label: const Text('Show me the options'),
               style: FilledButton.styleFrom(
@@ -143,29 +144,45 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
     }
   }
 
-  void _joinGroup() {
+  Future<void> _joinGroup() async {
     final code = _inviteCodeController.text.trim().toUpperCase();
     final memberName = _memberNameController.text.trim();
-    if (code.length != 6 || memberName.isEmpty) {
+    if (code.length != 10 || memberName.isEmpty) {
       setState(
-        () => _errorMessage = 'Enter a six-character code and your name.',
+        () => _errorMessage = 'Enter a 10-character code and your name.',
       );
       return;
     }
 
-    final group = widget.store.findGroup(code);
-    if (group == null) {
-      setState(
-        () => _errorMessage = 'We couldn’t find that group on this device. Check the code or create a group here first.',
-      );
-      return;
-    }
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      final group = await widget.store.findGroup(code);
+      if (!mounted) return;
+      if (group == null) {
+        setState(
+          () => _errorMessage = 'We couldn’t find a group for that code.',
+        );
+        return;
+      }
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            VotePage(store: widget.store, group: group, memberName: memberName),
-      ),
-    );
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => VotePage(
+            store: widget.store,
+            group: group,
+            memberName: memberName,
+          ),
+        ),
+      );
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not join group: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 }

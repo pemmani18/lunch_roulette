@@ -1,4 +1,4 @@
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/create_group_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/join_group_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/widgets/choice_card.dart';
@@ -6,9 +6,10 @@ import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UserRoutePage extends StatelessWidget {
-  const UserRoutePage({required this.store, super.key});
+  const UserRoutePage({required this.store, this.onSignOut, super.key});
 
-  final MockGroupStore store;
+  final GroupRepository store;
+  final Future<void> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +52,16 @@ class UserRoutePage extends StatelessWidget {
                       letterSpacing: 1.8,
                     ),
                   ),
+                  if (onSignOut != null) ...[
+                    const Spacer(),
+                    IconButton(
+                      key: const ValueKey('sign-out'),
+                      tooltip: 'Sign out',
+                      onPressed: onSignOut,
+                      icon: const Icon(Icons.logout_rounded),
+                      color: Colors.white,
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 52),
@@ -106,7 +117,7 @@ class UserRoutePage extends StatelessWidget {
                     key: const ValueKey('join-group-action'),
                     width: cardWidth,
                     color: const Color(0xFF315EC4),
-                    miniText: 'GOT A SIX-CHARACTER CODE?',
+                    miniText: 'GOT A 10-CHARACTER CODE?',
                     mainText: 'Join the vote',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -119,7 +130,7 @@ class UserRoutePage extends StatelessWidget {
               const SizedBox(height: 24),
               Center(
                 child: Text(
-                  'MOCK APP  ·  Codes and votes stay on this device',
+                  'Sign in securely · Votes are shared with your group',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.68),

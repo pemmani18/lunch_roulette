@@ -1,19 +1,21 @@
 import 'dart:math';
 
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 
-class MockGroupStore {
+class MockGroupStore implements GroupRepository {
   MockGroupStore({Random? random}) : _random = random ?? Random.secure();
 
-  static const _codeCharacters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const _codeCharacters = '0123456789ABCDEF';
 
   final Random _random;
   final Map<String, LunchGroup> _groupsByCode = {};
 
-  LunchGroup createGroup({
+  @override
+  Future<LunchGroup> createGroup({
     required String name,
     required List<RestaurantOption> restaurants,
-  }) {
+  }) async {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) {
       throw ArgumentError.value(name, 'name', 'Group name cannot be empty.');
@@ -67,16 +69,18 @@ class MockGroupStore {
     return group;
   }
 
-  LunchGroup? findGroup(String inviteCode) =>
+  @override
+  Future<LunchGroup?> findGroup(String inviteCode) async =>
       _groupsByCode[inviteCode.trim().toUpperCase()];
 
-  void recordVote({
+  @override
+  Future<LunchGroup> recordVote({
     required String inviteCode,
     required String memberName,
     required String restaurantName,
     required String dishName,
-  }) {
-    final group = findGroup(inviteCode);
+  }) async {
+    final group = await findGroup(inviteCode);
     if (group == null) {
       throw ArgumentError.value(
         inviteCode,
@@ -110,13 +114,14 @@ class MockGroupStore {
         dishName: dishName,
       ),
     );
+    return group;
   }
 
   String _generateUniqueCode() {
     late String code;
     do {
       code = List.generate(
-        6,
+        10,
         (_) => _codeCharacters[_random.nextInt(_codeCharacters.length)],
       ).join();
     } while (_groupsByCode.containsKey(code));

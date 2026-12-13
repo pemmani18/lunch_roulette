@@ -1,8 +1,15 @@
 class RestaurantOption {
-  const RestaurantOption({required this.name, required this.dishes});
+  const RestaurantOption({
+    required this.name,
+    required this.dishes,
+    this.voteCount = 0,
+    this.dishVoteCounts = const {},
+  });
 
   final String name;
   final List<String> dishes;
+  final int voteCount;
+  final Map<String, int> dishVoteCounts;
 }
 
 class LunchVote {
@@ -22,14 +29,17 @@ class LunchGroup {
     required this.name,
     required this.inviteCode,
     required this.restaurants,
+    this.voteCount = 0,
   });
 
   final String name;
   final String inviteCode;
   final List<RestaurantOption> restaurants;
+  final int voteCount;
   final Map<String, LunchVote> _votesByMember = {};
 
-  int get totalVotes => _votesByMember.length;
+  int get totalVotes =>
+      _votesByMember.isEmpty ? voteCount : _votesByMember.length;
 
   Iterable<LunchVote> get votes => _votesByMember.values;
 
@@ -37,18 +47,37 @@ class LunchGroup {
     _votesByMember[_memberKey(vote.memberName)] = vote;
   }
 
-  int votesForRestaurant(String restaurantName) => _votesByMember.values
-      .where((vote) => vote.restaurantName == restaurantName)
-      .length;
+  int votesForRestaurant(String restaurantName) {
+    if (_votesByMember.isNotEmpty) {
+      return _votesByMember.values
+          .where((vote) => vote.restaurantName == restaurantName)
+          .length;
+    }
 
-  int votesForDish(String restaurantName, String dishName) =>
-      _votesByMember.values
+    return restaurants
+            .where((restaurant) => restaurant.name == restaurantName)
+            .firstOrNull
+            ?.voteCount ??
+        0;
+  }
+
+  int votesForDish(String restaurantName, String dishName) {
+    if (_votesByMember.isNotEmpty) {
+      return _votesByMember.values
           .where(
             (vote) =>
                 vote.restaurantName == restaurantName &&
                 vote.dishName == dishName,
           )
           .length;
+    }
+
+    return restaurants
+            .where((restaurant) => restaurant.name == restaurantName)
+            .firstOrNull
+            ?.dishVoteCounts[dishName] ??
+        0;
+  }
 
   String? get leadingRestaurant {
     if (totalVotes == 0) return null;
@@ -56,8 +85,8 @@ class LunchGroup {
     return restaurants
         .map((restaurant) => restaurant.name)
         .reduce(
-          (leader, candidate) => votesForRestaurant(candidate) >
-                  votesForRestaurant(leader)
+          (leader, candidate) =>
+              votesForRestaurant(candidate) > votesForRestaurant(leader)
               ? candidate
               : leader,
         );

@@ -82,11 +82,11 @@ void main() {
     await pumpRoute(tester);
     expect(tester.takeException(), isNull);
 
-    final group = store.findGroup(
+    final group = await store.findGroup(
       tester.widget<Text>(find.byKey(const ValueKey('invite-code'))).data!,
     );
     expect(group, isNotNull);
-    expect(group!.inviteCode, matches(RegExp(r'^[A-Z0-9]{6}$')));
+    expect(group!.inviteCode, matches(RegExp(r'^[A-F0-9]{10}$')));
 
     await tester.ensureVisible(find.byKey(const ValueKey('vote-as-host')));
     await tester.tap(find.byKey(const ValueKey('vote-as-host')));
@@ -127,7 +127,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1000);
     final store = MockGroupStore();
-    final group = store.createGroup(
+    final group = await store.createGroup(
       name: 'Team lunch',
       restaurants: const [
         RestaurantOption(name: 'Nori House', dishes: ['Miso ramen']),

@@ -1,4 +1,4 @@
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
@@ -13,7 +13,7 @@ class ResultsPage extends StatelessWidget {
     super.key,
   });
 
-  final MockGroupStore store;
+  final GroupRepository store;
   final LunchGroup group;
   final String memberName;
 
@@ -29,7 +29,8 @@ class ResultsPage extends StatelessWidget {
           PageHeading(
             eyebrow: 'VOTE RECEIVED · ${group.totalVotes} TOTAL',
             title: 'The lunch board.',
-            subtitle: 'Nice one, $memberName. Here’s where the group is leaning.',
+            subtitle:
+                'Nice one, $memberName. Here’s where the group is leaning.',
             onBack: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(height: 28),
@@ -88,10 +89,7 @@ class ResultsPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ...group.restaurants.map(
-            (restaurant) => _restaurantTally(
-              restaurant,
-              leadingRestaurant,
-            ),
+            (restaurant) => _restaurantTally(restaurant, leadingRestaurant),
           ),
           const SizedBox(height: 18),
           SizedBox(
@@ -119,11 +117,10 @@ class ResultsPage extends StatelessWidget {
           Center(
             child: TextButton(
               key: const ValueKey('another-voter'),
-              onPressed: () => Navigator.of(context).popUntil(
-                (route) => route.isFirst,
-              ),
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
               child: const Text(
-                'Let someone else vote',
+                'Choose another group',
                 style: TextStyle(color: Colors.white),
               ),
             ),
@@ -164,10 +161,7 @@ class ResultsPage extends StatelessWidget {
               ),
               Text(
                 '$votes ${votes == 1 ? 'vote' : 'votes'}',
-                style: const TextStyle(
-                  color: Color(0xFF52617A),
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: Color(0xFF52617A), fontSize: 13),
               ),
             ],
           ),

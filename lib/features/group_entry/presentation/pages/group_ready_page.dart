@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
@@ -7,13 +7,9 @@ import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
 
 class GroupReadyPage extends StatelessWidget {
-  const GroupReadyPage({
-    required this.store,
-    required this.group,
-    super.key,
-  });
+  const GroupReadyPage({required this.store, required this.group, super.key});
 
-  final MockGroupStore store;
+  final GroupRepository store;
   final LunchGroup group;
 
   @override
@@ -83,7 +79,7 @@ class GroupReadyPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${group.restaurants.length} restaurants · ${group.restaurants.fold<int>(0, (total, restaurant) => total + restaurant.dishes.length)} dishes',
+                  '${group.restaurants.length} restaurants · ${group.restaurants.fold<int>(0, (total, restaurant) => total + restaurant.dishes.length)} dishes · 10 characters',
                   style: const TextStyle(color: Color(0xFF52617A)),
                 ),
               ],
@@ -104,11 +100,8 @@ class GroupReadyPage extends StatelessWidget {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'This mock stores groups on this device only. Codes will not work on another device.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      height: 1.4,
-                    ),
+                    'Anyone with this code can join and vote. Share it only with your group.',
+                    style: TextStyle(color: Colors.white, height: 1.4),
                   ),
                 ),
               ],
@@ -133,11 +126,10 @@ class GroupReadyPage extends StatelessWidget {
           Center(
             child: TextButton(
               key: const ValueKey('return-home'),
-              onPressed: () => Navigator.of(context).popUntil(
-                (route) => route.isFirst,
-              ),
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
               child: const Text(
-                'Back home to join with another name',
+                'Back to group list',
                 style: TextStyle(color: Colors.white),
               ),
             ),
@@ -150,11 +142,8 @@ class GroupReadyPage extends StatelessWidget {
   void _openBallot(BuildContext context, String memberName) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => VotePage(
-          store: store,
-          group: group,
-          memberName: memberName,
-        ),
+        builder: (_) =>
+            VotePage(store: store, group: group, memberName: memberName),
       ),
     );
   }

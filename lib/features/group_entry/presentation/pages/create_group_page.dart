@@ -1,4 +1,4 @@
-import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
+import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/group_ready_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 class CreateGroupPage extends StatefulWidget {
   const CreateGroupPage({required this.store, super.key});
 
-  final MockGroupStore store;
+  final GroupRepository store;
 
   @override
   State<CreateGroupPage> createState() => _CreateGroupPageState();
@@ -21,6 +21,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     _RestaurantDraft(),
   ];
   String? _errorMessage;
+  var _isSubmitting = false;
 
   @override
   void dispose() {
@@ -40,8 +41,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
           PageHeading(
             eyebrow: 'ADMIN · SETUP',
             title: 'Build your lunch shortlist.',
-            subtitle:
-                'Add a couple of places and the dishes your crew can choose from.',
+            subtitle: 'Add a couple of places and the dishes your crew can choose from.',
             onBack: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(height: 28),
@@ -106,7 +106,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             width: double.infinity,
             child: FilledButton.icon(
               key: const ValueKey('create-group-submit'),
-              onPressed: _createGroup,
+              onPressed: _isSubmitting ? null : _createGroup,
               icon: const Icon(Icons.auto_awesome_rounded),
               label: const Text('Create group & invite'),
               style: FilledButton.styleFrom(
@@ -226,7 +226,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     });
   }
 
-  void _createGroup() {
+  Future<void> _createGroup() async {
     final groupName = _groupNameController.text.trim();
     final restaurants = <RestaurantOption>[];
     final restaurantNames = <String>{};
@@ -251,23 +251,34 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         return;
       }
       if (!restaurantNames.add(name.toLowerCase())) {
-        setState(
-          () => _errorMessage = 'Restaurant names must be different.',
-        );
+        setState(() => _errorMessage = 'Restaurant names must be different.');
         return;
       }
       restaurants.add(RestaurantOption(name: name, dishes: dishes));
     }
 
-    final group = widget.store.createGroup(
-      name: groupName,
-      restaurants: restaurants,
-    );
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => GroupReadyPage(store: widget.store, group: group),
-      ),
-    );
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      final group = await widget.store.createGroup(
+        name: groupName,
+        restaurants: restaurants,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => GroupReadyPage(store: widget.store, group: group),
+        ),
+      );
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not create group: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 }
 
