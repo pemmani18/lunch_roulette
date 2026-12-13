@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:lunch_roulette/features/group_entry/data/supabase_group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/user_route_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/widgets/animated_gradient_background.dart';
-import 'package:lunch_roulette/features/notifications/data/push_notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,9 +17,6 @@ class SupabaseAuthGate extends StatefulWidget {
 
 class _SupabaseAuthGateState extends State<SupabaseAuthGate> {
   StreamSubscription<AuthState>? _authSubscription;
-  final _pushNotificationService = PushNotificationService();
-  String? _registeredUserId;
-  String? _pushSetupError;
   var _isPasswordRecovery = false;
 
   @override
@@ -30,17 +26,7 @@ class _SupabaseAuthGateState extends State<SupabaseAuthGate> {
       if (state.event == AuthChangeEvent.passwordRecovery && mounted) {
         setState(() => _isPasswordRecovery = true);
       }
-      final userId = state.session?.user.id;
-      if (userId != null && userId != _registeredUserId) {
-        _registeredUserId = userId;
-        unawaited(_registerPushToken());
-      }
     });
-    final userId = widget.client.auth.currentUser?.id;
-    if (userId != null) {
-      _registeredUserId = userId;
-      unawaited(_registerPushToken());
-    }
   }
 
   @override
@@ -67,51 +53,10 @@ class _SupabaseAuthGateState extends State<SupabaseAuthGate> {
         return UserRoutePage(
           store: SupabaseGroupRepository(widget.client),
           client: widget.client,
-          pushSetupError: _pushSetupError,
-          onSignOut: _signOut,
+          onSignOut: widget.client.auth.signOut,
         );
       },
     );
-  }
-
-  Future<void> _registerPushToken() async {
-    try {
-      final result = await _pushNotificationService.initialize(
-        SupabaseGroupRepository(widget.client),
-      );
-      if (mounted) {
-        setState(
-          () =>
-              _pushSetupError = result == PushInitializationResult.notConfigured
-              ? 'Push alerts are not configured for this app. Set up Firebase '
-                    'to enable them; in-app notifications still work.'
-              : null,
-        );
-      }
-    } on Exception catch (error) {
-      debugPrint('Push notification setup failed: $error');
-      if (mounted) {
-        setState(
-          () => _pushSetupError =
-              'Push alerts could not start. Check the Firebase configuration '
-              'and notification permissions.',
-        );
-      }
-    }
-  }
-
-  Future<void> _signOut() async {
-    try {
-      await _pushNotificationService.unregister(
-        SupabaseGroupRepository(widget.client),
-      );
-      await widget.client.auth.signOut();
-      _registeredUserId = null;
-    } on Exception catch (error) {
-      if (mounted) {
-        setState(() => _pushSetupError = 'Could not sign out cleanly: $error');
-      }
-    }
   }
 }
 
