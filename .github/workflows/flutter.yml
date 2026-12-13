@@ -1,0 +1,63 @@
+name: Flutter CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release
+
+  deploy:
+    name: Deploy to Vercel
+    needs: validate
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_sxgt0drb1T0OjmVEykI6x0sv
+      VERCEL_PROJECT_ID: prj_FgI8FRwqMsFcKeVeHm9EwmW2Q1Bf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: npm install --global vercel@latest
+      - name: Pull Vercel preview settings
+        if: github.event_name == 'pull_request'
+        run: vercel pull --yes --environment=preview
+      - name: Build Vercel preview
+        if: github.event_name == 'pull_request'
+        run: vercel build
+      - name: Deploy Vercel preview
+        if: github.event_name == 'pull_request'
+        run: vercel deploy --prebuilt --yes
+      - name: Pull Vercel production settings
+        if: github.event_name == 'push'
+        run: vercel pull --yes --environment=production
+      - name: Build Vercel production
+        if: github.event_name == 'push'
+        run: vercel build --prod
+      - name: Deploy Vercel production
+        if: github.event_name == 'push'
+        run: vercel deploy --prebuilt --prod --yes

@@ -58,3 +58,17 @@ flutter pub get
 flutter test
 flutter analyze
 ```
+
+## Vercel deployment
+
+VS Code can connect to Vercel through the workspace MCP server configured in
+[`.vscode/mcp.json`](.vscode/mcp.json). Start the Vercel server from VS Code's
+MCP server controls and complete the Vercel sign-in prompt.
+
+The `lunch-roulette` Vercel project is configured for Flutter web in
+[`vercel.json`](vercel.json). Add a Vercel access token as the GitHub Actions
+repository secret `VERCEL_TOKEN`. The project and team IDs are already set in
+the workflow. GitHub Actions validates pull requests and pushes to `main`;
+same-repository pull requests also receive Vercel preview deployments, and
+pushes to `main` deploy to production. Fork pull requests run validation only.
+The workflow uses Flutter 3.50.3 to match the project's Dart SDK constraint.
