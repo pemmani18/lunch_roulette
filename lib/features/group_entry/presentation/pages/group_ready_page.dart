@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
@@ -6,11 +8,34 @@ import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
 
-class GroupReadyPage extends StatelessWidget {
+class GroupReadyPage extends StatefulWidget {
   const GroupReadyPage({required this.store, required this.group, super.key});
 
   final GroupRepository store;
   final LunchGroup group;
+
+  @override
+  State<GroupReadyPage> createState() => _GroupReadyPageState();
+}
+
+class _GroupReadyPageState extends State<GroupReadyPage> {
+  late LunchGroup _group;
+  String? _errorMessage;
+  var _isUpdatingDeadline = false;
+  Timer? _deadlineTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _group = widget.group;
+    _scheduleDeadlineRefresh();
+  }
+
+  @override
+  void dispose() {
+    _deadlineTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +47,7 @@ class GroupReadyPage extends StatelessWidget {
             eyebrow: 'GROUP IS READY',
             title: 'Let the crew decide.',
             subtitle:
-                'Share this invite code with everyone who should vote in ${group.name}.',
+                'Share this invite code with everyone who should vote in ${_group.name}.',
             onBack: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(height: 32),
@@ -50,7 +75,7 @@ class GroupReadyPage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        group.inviteCode,
+                        _group.inviteCode,
                         key: const ValueKey('invite-code'),
                         style: const TextStyle(
                           color: Color(0xFF173FA6),
@@ -65,7 +90,7 @@ class GroupReadyPage extends StatelessWidget {
                       tooltip: 'Copy invite code',
                       onPressed: () async {
                         await Clipboard.setData(
-                          ClipboardData(text: group.inviteCode),
+                          ClipboardData(text: _group.inviteCode),
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -79,12 +104,40 @@ class GroupReadyPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${group.restaurants.length} restaurants · ${group.restaurants.fold<int>(0, (total, restaurant) => total + restaurant.dishes.length)} dishes · 10 characters',
+                  '${_group.restaurants.length} restaurant options · 10-character invite code',
                   style: const TextStyle(color: Color(0xFF52617A)),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Icon(Icons.timer_outlined, color: Color(0xFF315EC4)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Closes ${MaterialLocalizations.of(context).formatFullDate(_group.deadline)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_group.deadline))}',
+                        style: const TextStyle(color: Color(0xFF52617A)),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('edit-group-deadline'),
+                      onPressed: _isUpdatingDeadline || _group.isClosed
+                          ? null
+                          : _editDeadline,
+                      child: const Text('Edit'),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _errorMessage!,
+              key: const ValueKey('deadline-error'),
+              style: const TextStyle(color: Color(0xFFFFC7C7)),
+            ),
+          ],
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(16),
@@ -139,11 +192,70 @@ class GroupReadyPage extends StatelessWidget {
     );
   }
 
+  Future<void> _editDeadline() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _group.deadline,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 30)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_group.deadline),
+    );
+    if (time == null || !mounted) return;
+    final deadline = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!deadline.isAfter(DateTime.now())) {
+      setState(() => _errorMessage = 'Choose a deadline in the future.');
+      return;
+    }
+
+    setState(() {
+      _isUpdatingDeadline = true;
+      _errorMessage = null;
+    });
+    try {
+      final updated = await widget.store.updateDeadline(
+        inviteCode: _group.inviteCode,
+        deadline: deadline,
+      );
+      if (mounted) {
+        setState(() => _group = updated);
+        _scheduleDeadlineRefresh();
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not change deadline: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _isUpdatingDeadline = false);
+    }
+  }
+
+  void _scheduleDeadlineRefresh() {
+    _deadlineTimer?.cancel();
+    if (!_group.isClosed) {
+      _deadlineTimer = Timer(_group.deadline.difference(DateTime.now()), () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
   void _openBallot(BuildContext context, String memberName) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            VotePage(store: store, group: group, memberName: memberName),
+        builder: (_) => VotePage(
+          store: widget.store,
+          group: _group,
+          memberName: memberName,
+        ),
       ),
     );
   }

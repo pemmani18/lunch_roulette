@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "622709099194",
+    "project_id": "ilunchroulette",
+    "storage_bucket": "ilunchroulette.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:622709099194:android:6dc15fc5cb4d7d4f4e1083",
+        "android_client_info": {
+          "package_name": "com.example.lunch_roulette"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvWK0xKbLBf_O3BrGV3Cuy3zsAMAmtV8I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

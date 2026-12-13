@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,22 +7,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabaseGroupRepository implements GroupRepository {
   SupabaseGroupRepository(this._client);
 
+  static const _imageBucket = 'restaurant-images';
+
   final SupabaseClient _client;
 
   @override
   Future<LunchGroup> createGroup({
     required String name,
     required List<RestaurantOption> restaurants,
+    required DateTime deadline,
   }) async {
     final response = await _client.rpc(
       'create_lunch_group',
       params: {
         'p_group_name': name,
+        'p_deadline': deadline.toUtc().toIso8601String(),
         'p_restaurants': restaurants
             .map(
               (restaurant) => {
                 'name': restaurant.name,
-                'dishes': restaurant.dishes,
+                'description': restaurant.description,
+                'image_path': restaurant.imagePath,
               },
             )
             .toList(),
@@ -41,11 +48,41 @@ class SupabaseGroupRepository implements GroupRepository {
   }
 
   @override
+  Future<LunchGroup?> joinGroup({
+    required String inviteCode,
+    required String memberName,
+  }) async {
+    final response = await _client.rpc(
+      'join_lunch_group',
+      params: {
+        'p_invite_code': inviteCode.trim().toUpperCase(),
+        'p_member_name': memberName.trim(),
+      },
+    );
+    if (response == null) return null;
+    return _groupFromJson(_asJsonMap(response));
+  }
+
+  @override
+  Future<LunchGroup> updateDeadline({
+    required String inviteCode,
+    required DateTime deadline,
+  }) async {
+    final response = await _client.rpc(
+      'update_lunch_group_deadline',
+      params: {
+        'p_invite_code': inviteCode.trim().toUpperCase(),
+        'p_deadline': deadline.toUtc().toIso8601String(),
+      },
+    );
+    return _groupFromJson(_asJsonMap(response));
+  }
+
+  @override
   Future<LunchGroup> recordVote({
     required String inviteCode,
     required String memberName,
     required String restaurantName,
-    required String dishName,
   }) async {
     await _client.rpc(
       'cast_lunch_vote',
@@ -53,7 +90,6 @@ class SupabaseGroupRepository implements GroupRepository {
         'p_invite_code': inviteCode.trim().toUpperCase(),
         'p_member_name': memberName.trim(),
         'p_restaurant_name': restaurantName,
-        'p_dish_name': dishName,
       },
     );
 
@@ -62,6 +98,83 @@ class SupabaseGroupRepository implements GroupRepository {
       throw StateError('The group no longer exists after recording the vote.');
     }
     return updatedGroup;
+  }
+
+  @override
+  Future<List<LunchGroup>> participatedPolls() async {
+    final response = await _client.rpc('get_participated_lunch_polls');
+    if (response is! List) {
+      throw const FormatException('Supabase returned an invalid poll history.');
+    }
+    return response
+        .map((item) => _groupFromJson(_asJsonMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<LunchNotification>> notifications() async {
+    final response = await _client.rpc('get_lunch_notifications');
+    if (response is! List) {
+      throw const FormatException('Supabase returned invalid notifications.');
+    }
+    return response
+        .map((item) => _notificationFromJson(_asJsonMap(item)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> markNotificationRead(String id) async {
+    await _client.rpc(
+      'mark_lunch_notification_read',
+      params: {'p_notification_id': id},
+    );
+  }
+
+  @override
+  Future<String> uploadRestaurantImage({
+    required String fileName,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('Sign in before uploading an image.');
+    final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+    await _client.storage
+        .from(_imageBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+    return path;
+  }
+
+  @override
+  Future<void> deleteRestaurantImage(String imagePath) async {
+    await _client.storage.from(_imageBucket).remove([imagePath]);
+  }
+
+  @override
+  String? restaurantImageUrl(String? imagePath) {
+    if (imagePath == null || imagePath.isEmpty) return null;
+    return _client.storage.from(_imageBucket).getPublicUrl(imagePath);
+  }
+
+  @override
+  Future<void> registerPushToken({
+    required String token,
+    required String platform,
+  }) async {
+    await _client.rpc(
+      'register_lunch_push_token',
+      params: {'p_token': token, 'p_platform': platform},
+    );
+  }
+
+  @override
+  Future<void> removePushToken(String token) async {
+    await _client.rpc('remove_lunch_push_token', params: {'p_token': token});
   }
 
   LunchGroup _groupFromJson(Map<String, dynamic> json) {
@@ -73,56 +186,96 @@ class SupabaseGroupRepository implements GroupRepository {
     final restaurants = rawRestaurants
         .map((item) {
           final restaurant = _asJsonMap(item);
-          final rawDishes = restaurant['dishes'];
-          if (rawDishes is! List) {
+          final name = restaurant['name'];
+          final description = restaurant['description'];
+          if (name is! String || description is! String) {
             throw const FormatException(
-              'Restaurant response has no dish list.',
+              'Restaurant response is missing required fields.',
             );
           }
-
-          final dishes = <String>[];
-          final dishVoteCounts = <String, int>{};
-          for (final item in rawDishes) {
-            final dish = _asJsonMap(item);
-            final name = dish['name'];
-            if (name is! String) {
-              throw const FormatException('Dish response has no name.');
-            }
-            dishes.add(name);
-            dishVoteCounts[name] = _asInt(dish['vote_count']);
-          }
-
-          final name = restaurant['name'];
-          if (name is! String) {
-            throw const FormatException('Restaurant response has no name.');
+          final imagePath = restaurant['image_path'];
+          if (imagePath != null && imagePath is! String) {
+            throw const FormatException('Restaurant image path is invalid.');
           }
           return RestaurantOption(
             name: name,
-            dishes: List.unmodifiable(dishes),
+            description: description,
+            imagePath: imagePath as String?,
             voteCount: _asInt(restaurant['vote_count']),
-            dishVoteCounts: Map.unmodifiable(dishVoteCounts),
           );
         })
         .toList(growable: false);
 
     final name = json['name'];
     final inviteCode = json['invite_code'];
-    if (name is! String || inviteCode is! String) {
+    final deadline = json['deadline'];
+    if (name is! String || inviteCode is! String || deadline is! String) {
       throw const FormatException('Group response is missing required fields.');
+    }
+    final rawVote = json['my_vote'];
+    final myVote = rawVote == null ? null : _voteFromJson(_asJsonMap(rawVote));
+    final id = json['id'];
+    final isCreator = json['is_creator'];
+    if (id != null && id is! String ||
+        isCreator != null && isCreator is! bool) {
+      throw const FormatException('Group response has invalid ownership data.');
     }
 
     return LunchGroup(
+      id: id as String?,
       name: name,
       inviteCode: inviteCode,
+      isCreator: isCreator as bool? ?? false,
+      deadline: DateTime.parse(deadline).toLocal(),
+      myVote: myVote,
       restaurants: List.unmodifiable(restaurants),
       voteCount: _asInt(json['vote_count']),
+    );
+  }
+
+  LunchVote _voteFromJson(Map<String, dynamic> json) {
+    final memberName = json['member_name'];
+    final restaurantName = json['restaurant_name'];
+    if (memberName is! String || restaurantName is! String) {
+      throw const FormatException('Your vote is missing required fields.');
+    }
+    return LunchVote(memberName: memberName, restaurantName: restaurantName);
+  }
+
+  LunchNotification _notificationFromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final groupId = json['group_id'];
+    final inviteCode = json['invite_code'];
+    final title = json['title'];
+    final body = json['body'];
+    final createdAt = json['created_at'];
+    final readAt = json['read_at'];
+    if (id is! String ||
+        groupId is! String ||
+        inviteCode is! String ||
+        title is! String ||
+        body is! String ||
+        createdAt is! String ||
+        readAt != null && readAt is! String) {
+      throw const FormatException('Notification response is invalid.');
+    }
+    return LunchNotification(
+      id: id,
+      groupId: groupId,
+      inviteCode: inviteCode,
+      title: title,
+      body: body,
+      createdAt: DateTime.parse(createdAt).toLocal(),
+      readAt: readAt == null
+          ? null
+          : DateTime.parse(readAt as String).toLocal(),
     );
   }
 
   Map<String, dynamic> _asJsonMap(Object? value) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('Supabase returned an invalid group response.');
+    throw const FormatException('Supabase returned an invalid response.');
   }
 
   int _asInt(Object? value) {

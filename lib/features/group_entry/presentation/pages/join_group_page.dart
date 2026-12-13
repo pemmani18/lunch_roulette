@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/results_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
@@ -159,7 +160,10 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
       _errorMessage = null;
     });
     try {
-      final group = await widget.store.findGroup(code);
+      final group = await widget.store.joinGroup(
+        inviteCode: code,
+        memberName: memberName,
+      );
       if (!mounted) return;
       if (group == null) {
         setState(
@@ -170,11 +174,17 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
 
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => VotePage(
-            store: widget.store,
-            group: group,
-            memberName: memberName,
-          ),
+          builder: (_) => group.isClosed
+              ? ResultsPage(
+                  store: widget.store,
+                  group: group,
+                  memberName: memberName,
+                )
+              : VotePage(
+                  store: widget.store,
+                  group: group,
+                  memberName: memberName,
+                ),
         ),
       );
     } on Exception catch (error) {

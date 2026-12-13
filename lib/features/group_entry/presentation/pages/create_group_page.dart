@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/group_ready_page.dart';
@@ -20,6 +23,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     _RestaurantDraft(),
     _RestaurantDraft(),
   ];
+  DateTime _deadline = DateTime.now().add(const Duration(hours: 1));
   String? _errorMessage;
   var _isSubmitting = false;
 
@@ -41,7 +45,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
           PageHeading(
             eyebrow: 'ADMIN · SETUP',
             title: 'Build your lunch shortlist.',
-            subtitle: 'Add a couple of places and the dishes your crew can choose from.',
+            subtitle: 'Give each place a name and a quick reason to choose it.',
             onBack: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(height: 28),
@@ -51,6 +55,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             label: 'Group name',
             hint: 'e.g. Friday lunch crew',
             icon: Icons.groups_rounded,
+            maxLength: 80,
           ),
           const SizedBox(height: 20),
           Row(
@@ -82,7 +87,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
           ),
           TextButton.icon(
             key: const ValueKey('add-restaurant'),
-            onPressed: _addRestaurant,
+            onPressed: _restaurantDrafts.length >= 20 ? null : _addRestaurant,
             icon: const Icon(Icons.add_circle_outline_rounded),
             label: const Text('Add another restaurant'),
             style: TextButton.styleFrom(
@@ -90,8 +95,10 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
+          const SizedBox(height: 12),
+          _deadlineCard(),
           if (_errorMessage != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               _errorMessage!,
               key: const ValueKey('form-error'),
@@ -108,7 +115,9 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
               key: const ValueKey('create-group-submit'),
               onPressed: _isSubmitting ? null : _createGroup,
               icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('Create group & invite'),
+              label: Text(
+                _isSubmitting ? 'Preparing poll…' : 'Create group & invite',
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFB8D5FF),
                 foregroundColor: const Color(0xFF10275D),
@@ -163,15 +172,125 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             label: 'Restaurant name',
             hint: 'e.g. Nori House',
             icon: Icons.storefront_rounded,
+            maxLength: 80,
           ),
           const SizedBox(height: 12),
           _textField(
-            key: ValueKey('restaurant-dishes-$index'),
-            controller: draft.dishes,
-            label: 'Dishes (separate with commas)',
-            hint: 'Crispy tofu bowl, Miso ramen',
-            icon: Icons.ramen_dining_rounded,
+            key: ValueKey('restaurant-description-$index'),
+            controller: draft.description,
+            label: 'Why choose this place?',
+            hint: 'Fresh noodles, quick service, and cozy booths',
+            icon: Icons.short_text_rounded,
             maxLines: 2,
+            maxLength: 240,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                key: ValueKey('restaurant-image-$index'),
+                onPressed: _isSubmitting ? null : () => _pickImage(draft),
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  draft.image == null ? 'Add a picture' : 'Change picture',
+                ),
+              ),
+              if (draft.image != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    draft.image!.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF52617A)),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Remove picture',
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => setState(() => draft.image = null),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ],
+          ),
+          if (draft.image != null) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: FutureBuilder<Uint8List>(
+                future: draft.image!.readAsBytes(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const SizedBox(
+                      height: 96,
+                      child: Center(child: Text('Preview unavailable')),
+                    );
+                  }
+                  if (snapshot.data == null) {
+                    return const SizedBox(
+                      height: 96,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  return Image.memory(
+                    snapshot.data!,
+                    height: 120,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _deadlineCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_outlined, color: Color(0xFFB8D5FF)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'VOTING DEADLINE',
+                  style: TextStyle(
+                    color: Color(0xFFD8E5FF),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  MaterialLocalizations.of(context).formatFullDate(_deadline),
+                  style: const TextStyle(color: Colors.white),
+                ),
+                Text(
+                  MaterialLocalizations.of(context)
+                      .formatTimeOfDay(TimeOfDay.fromDateTime(_deadline)),
+                  style: const TextStyle(color: Color(0xFFD8E5FF)),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('edit-deadline'),
+            onPressed: _isSubmitting ? null : _selectDeadline,
+            child: const Text('Change'),
           ),
         ],
       ),
@@ -185,16 +304,16 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     required String hint,
     required IconData icon,
     int maxLines = 1,
+    int? maxLength,
   }) {
     return TextField(
       key: key,
       controller: controller,
       maxLines: maxLines,
+      maxLength: maxLength,
       textCapitalization: TextCapitalization.sentences,
       onChanged: (_) {
-        if (_errorMessage != null) {
-          setState(() => _errorMessage = null);
-        }
+        if (_errorMessage != null) setState(() => _errorMessage = null);
       },
       decoration: InputDecoration(
         labelText: label,
@@ -226,27 +345,71 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     });
   }
 
+  Future<void> _pickImage(_RestaurantDraft draft) async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1800,
+        imageQuality: 86,
+      );
+      if (image != null && mounted) setState(() => draft.image = image);
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not open images: $error');
+      }
+    }
+  }
+
+  Future<void> _selectDeadline() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _deadline,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 30)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_deadline),
+    );
+    if (time == null || !mounted) return;
+    final selected = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!selected.isAfter(DateTime.now())) {
+      setState(() => _errorMessage = 'Choose a deadline in the future.');
+      return;
+    }
+    setState(() {
+      _deadline = selected;
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _createGroup() async {
     final groupName = _groupNameController.text.trim();
-    final restaurants = <RestaurantOption>[];
     final restaurantNames = <String>{};
 
     if (groupName.isEmpty) {
       setState(() => _errorMessage = 'Give your lunch group a name.');
       return;
     }
+    if (!_deadline.isAfter(DateTime.now())) {
+      setState(() => _errorMessage = 'Choose a deadline in the future.');
+      return;
+    }
 
     for (final draft in _restaurantDrafts) {
       final name = draft.name.text.trim();
-      final dishes = draft.dishes.text
-          .split(',')
-          .map((dish) => dish.trim())
-          .where((dish) => dish.isNotEmpty)
-          .toList();
-      if (name.isEmpty || dishes.isEmpty) {
+      final description = draft.description.text.trim();
+      if (name.isEmpty || description.isEmpty) {
         setState(
           () => _errorMessage =
-              'Each restaurant needs a name and at least one dish.',
+              'Each restaurant needs a name and a short description.',
         );
         return;
       }
@@ -254,17 +417,53 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         setState(() => _errorMessage = 'Restaurant names must be different.');
         return;
       }
-      restaurants.add(RestaurantOption(name: name, dishes: dishes));
     }
 
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
+    final uploadedPaths = <String>[];
     try {
+      final restaurants = <RestaurantOption>[];
+      for (final draft in _restaurantDrafts) {
+        String? imagePath;
+        if (draft.image != null) {
+          final extension = draft.image!.name.split('.').last.toLowerCase();
+          final contentType = switch (extension) {
+            'jpg' || 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            _ => throw const FormatException(
+              'Choose a JPG, PNG, or WebP restaurant image.',
+            ),
+          };
+          final bytes = await draft.image!.readAsBytes();
+          if (bytes.length > 5 * 1024 * 1024) {
+            throw const FormatException(
+              'Restaurant images must be 5 MB or smaller.',
+            );
+          }
+          imagePath = await widget.store.uploadRestaurantImage(
+            fileName: draft.image!.name,
+            bytes: bytes,
+            contentType: contentType,
+          );
+          uploadedPaths.add(imagePath);
+        }
+        restaurants.add(
+          RestaurantOption(
+            name: draft.name.text.trim(),
+            description: draft.description.text.trim(),
+            imagePath: imagePath,
+          ),
+        );
+      }
+
       final group = await widget.store.createGroup(
         name: groupName,
         restaurants: restaurants,
+        deadline: _deadline,
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -273,8 +472,20 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         ),
       );
     } on Exception catch (error) {
+      String? cleanupError;
+      for (final imagePath in uploadedPaths) {
+        try {
+          await widget.store.deleteRestaurantImage(imagePath);
+        } on Exception catch (deleteError) {
+          cleanupError = deleteError.toString();
+        }
+      }
       if (mounted) {
-        setState(() => _errorMessage = 'Could not create group: $error');
+        setState(
+          () => _errorMessage = cleanupError == null
+              ? 'Could not create group: $error'
+              : 'Could not create group: $error. Temporary image cleanup also failed: $cleanupError',
+        );
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -284,10 +495,11 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
 
 class _RestaurantDraft {
   final name = TextEditingController();
-  final dishes = TextEditingController();
+  final description = TextEditingController();
+  XFile? image;
 
   void dispose() {
     name.dispose();
-    dishes.dispose();
+    description.dispose();
   }
 }
