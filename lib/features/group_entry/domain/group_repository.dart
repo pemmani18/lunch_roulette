@@ -42,11 +42,4 @@ abstract interface class GroupRepository {
   Future<void> deleteRestaurantImage(String imagePath);
 
   String? restaurantImageUrl(String? imagePath);
-
-  Future<void> registerPushToken({
-    required String token,
-    required String platform,
-  });
-
-  Future<void> removePushToken(String token);
 }

@@ -24,9 +24,10 @@ authentication, shared poll storage, and the in-app notification center.
   options and aggregate results, so share codes only with the intended group.
 
 The forward migrations are
-[`supabase/migrations/20261213000000_lunch_groups.sql`](supabase/migrations/20261213000000_lunch_groups.sql)
+[`supabase/migrations/20261213000000_lunch_groups.sql`](supabase/migrations/20261213000000_lunch_groups.sql),
+[`supabase/migrations/20261214000000_lunch_roulette_v2.sql`](supabase/migrations/20261214000000_lunch_roulette_v2.sql),
 and
-[`supabase/migrations/20261214000000_lunch_roulette_v2.sql`](supabase/migrations/20261214000000_lunch_roulette_v2.sql).
+[`supabase/migrations/20261214000100_remove_push_notification_support.sql`](supabase/migrations/20261214000100_remove_push_notification_support.sql).
 
 ## Configure Supabase
 
@@ -66,40 +67,16 @@ either command. The publishable key is not a substitute for database policies.
   hosted web app and any app deep-link URLs used by your mobile builds. Password
   recovery sends an email through Supabase Auth and displays the new-password
   form when the recovery link returns to the app.
-- The app requests notification permission on Android and iOS. To enable push,
-  create a Firebase project, add an Android app with package ID
-  `com.example.lunch_roulette` and an iOS app with bundle ID
-  `com.example.lunchRoulette`, then run `flutterfire configure` from the
-  repository root and select the platforms you build (currently Android, iOS,
-  macOS, web, and Windows). This generates the native app
-  configuration and `lib/firebase_options.dart`; the app initializes Firebase
-  from those options at startup on supported platforms. If your production app
-  uses different application IDs, update them in the Flutter platform projects
-  and register those exact IDs in Firebase instead. Push setup is optional for
-  local/web use; in-app notifications are available on every platform. Without
-  Firebase app configuration, push is skipped and the app continues to work
-  with in-app notifications.
-- On macOS, if FlutterFire fails with `cannot load such file -- xcodeproj`, run
-  `gem install --user-install xcodeproj` and rerun `flutterfire configure`.
-- For iOS push delivery, also enable the Push Notifications and Background
-  Modes capabilities for the Runner target in Xcode, and upload an APNs
-  authentication key in Firebase Console under Project settings > Cloud
-  Messaging. Without APNs credentials, Firebase app initialization may work but
-  iOS push messages will not be delivered.
-- Deploy the deadline sender after Firebase has been configured:
+- Deadline notifications are in-app only. Deploy the notification processor:
 
   ```sh
   supabase functions deploy poll-deadline-notifications
-  supabase secrets set --env-file path/to/private-function-secrets.env
   ```
 
-  The private env file must define `POLL_CRON_SECRET` as a long random value
-  and `FIREBASE_SERVICE_ACCOUNT` as the complete Firebase service-account JSON.
-  Keep the file outside the repository and delete it securely after deployment.
-  The service-account JSON is a server secret; never add it to the Flutter app
-  or repository. Enable the Supabase `pg_cron`, `pg_net`, and Vault extensions.
-  Store the same random cron secret in Vault as `poll_cron_secret`, then create
-  a Supabase Cron job that runs every minute and invokes the function:
+  Set a long random secret for the function with
+  `supabase secrets set POLL_CRON_SECRET=YOUR_RANDOM_SECRET`. Enable the
+  Supabase `pg_cron`, `pg_net`, and Vault extensions. Store the same value in
+  Vault as `poll_cron_secret`, then schedule the function every minute:
 
   ```sql
   select cron.schedule(
@@ -129,10 +106,9 @@ either command. The publishable key is not a substitute for database policies.
   select vault.create_secret('YOUR_RANDOM_SECRET', 'poll_cron_secret');
   ```
 
-  The database closes voting at the deadline itself. The scheduled job checks
-  for closed polls every minute, writes each participant's in-app notification,
-  and sends Android/iOS push messages. The sender retries failed delivery and
-  reports misconfiguration in its function logs.
+  The database closes voting at each deadline. The scheduled job writes an
+  in-app notification for every poll participant; no Firebase configuration,
+  device permission, or push service is needed.
 
 ## Run and test
 

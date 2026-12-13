@@ -161,22 +161,6 @@ class SupabaseGroupRepository implements GroupRepository {
     return _client.storage.from(_imageBucket).getPublicUrl(imagePath);
   }
 
-  @override
-  Future<void> registerPushToken({
-    required String token,
-    required String platform,
-  }) async {
-    await _client.rpc(
-      'register_lunch_push_token',
-      params: {'p_token': token, 'p_platform': platform},
-    );
-  }
-
-  @override
-  Future<void> removePushToken(String token) async {
-    await _client.rpc('remove_lunch_push_token', params: {'p_token': token});
-  }
-
   LunchGroup _groupFromJson(Map<String, dynamic> json) {
     final rawRestaurants = json['restaurants'];
     if (rawRestaurants is! List) {

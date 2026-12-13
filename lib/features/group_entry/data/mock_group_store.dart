@@ -191,15 +191,6 @@ class MockGroupStore implements GroupRepository {
   @override
   String? restaurantImageUrl(String? imagePath) => null;
 
-  @override
-  Future<void> registerPushToken({
-    required String token,
-    required String platform,
-  }) async {}
-
-  @override
-  Future<void> removePushToken(String token) async {}
-
   String _generateUniqueCode() {
     late String code;
     do {
