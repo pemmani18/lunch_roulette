@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/results_page.dart';
@@ -23,47 +25,48 @@ class VotePage extends StatefulWidget {
 
 class _VotePageState extends State<VotePage> {
   String? _selectedRestaurant;
-  String? _selectedDish;
-  var _choosingDish = false;
   var _isSubmitting = false;
   String? _errorMessage;
+  Timer? _deadlineTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedRestaurant = widget.group.myVote?.restaurantName;
+    if (!widget.group.isClosed) {
+      _deadlineTimer = Timer(
+        widget.group.deadline.difference(DateTime.now()),
+        () {
+          if (mounted) setState(() {});
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _deadlineTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = _choosingDish
-        ? widget.group.restaurants.firstWhere(
-            (item) => item.name == _selectedRestaurant,
-          )
-        : null;
-
+    final isClosed = widget.group.isClosed;
     return AppPageShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PageHeading(
-            eyebrow: _choosingDish
-                ? 'ROUND 02 · THE ORDER'
-                : 'ROUND 01 · THE PLACE',
-            title: _choosingDish ? 'What are you craving?' : 'Pick the place.',
-            subtitle: _choosingDish
-                ? 'Choose a dish from ${restaurant!.name}.'
-                : 'Hey ${widget.memberName}, choose the restaurant you’d be happy to eat at.',
-            onBack: () {
-              if (_choosingDish) {
-                setState(() {
-                  _choosingDish = false;
-                  _selectedDish = null;
-                });
-              } else {
-                Navigator.of(context).maybePop();
-              }
-            },
+            eyebrow: isClosed ? 'POLL CLOSED' : 'YOUR LUNCH VOTE',
+            title: isClosed ? 'The table is set.' : 'Pick the place.',
+            subtitle: widget.group.myVote == null
+                ? 'Hey ${widget.memberName}, choose the restaurant you’d be happy to eat at.'
+                : 'You can change your choice until voting closes.',
+            onBack: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(height: 12),
           Text(
-            _choosingDish
-                ? 'DISHES AT ${restaurant!.name.toUpperCase()}'
-                : '${widget.group.name.toUpperCase()} · ${widget.group.restaurants.length} OPTIONS',
+            '${widget.group.name.toUpperCase()} · ${widget.group.restaurants.length} OPTIONS',
             style: const TextStyle(
               color: Color(0xFFB8D5FF),
               fontSize: 11,
@@ -71,52 +74,50 @@ class _VotePageState extends State<VotePage> {
               letterSpacing: 1.3,
             ),
           ),
+          const SizedBox(height: 8),
+          Text(
+            'Voting closes ${MaterialLocalizations.of(context).formatFullDate(widget.group.deadline)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(widget.group.deadline))}',
+            style: const TextStyle(color: Color(0xFFD8E5FF)),
+          ),
           const SizedBox(height: 18),
-          if (!_choosingDish)
-            ...widget.group.restaurants.indexed.map(
-              (entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _restaurantOption(entry.$1, entry.$2),
-              ),
-            )
-          else
-            ...restaurant!.dishes.indexed.map(
-              (entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _dishOption(entry.$1, entry.$2),
-              ),
-            ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              key: ValueKey(_choosingDish ? 'vote-submit' : 'vote-continue'),
-              onPressed: _isSubmitting
-                  ? null
-                  : _choosingDish
-                  ? _selectedDish == null
-                        ? null
-                        : _submitVote
-                  : _selectedRestaurant == null
-                  ? null
-                  : () => setState(() => _choosingDish = true),
-              icon: Icon(
-                _choosingDish
-                    ? Icons.check_rounded
-                    : Icons.arrow_forward_rounded,
-              ),
-              label: Text(_choosingDish ? 'Lock in my vote' : 'Choose a dish'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB8D5FF),
-                foregroundColor: const Color(0xFF10275D),
-                disabledBackgroundColor: const Color(0xFFB8D5FF)
-                    .withValues(alpha: 0.4),
-                disabledForegroundColor: const Color(0xFF10275D)
-                    .withValues(alpha: 0.7),
-                minimumSize: const Size.fromHeight(54),
-              ),
+          ...widget.group.restaurants.indexed.map(
+            (entry) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _restaurantOption(entry.$1, entry.$2),
             ),
           ),
+          if (isClosed) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'This poll is closed. The final results are ready to view.',
+              style: TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            _resultsButton(),
+          ] else ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const ValueKey('vote-submit'),
+                onPressed: _isSubmitting || _selectedRestaurant == null
+                    ? null
+                    : _submitVote,
+                icon: const Icon(Icons.check_rounded),
+                label: Text(
+                  _isSubmitting
+                      ? 'Saving…'
+                      : widget.group.myVote == null
+                      ? 'Lock in my vote'
+                      : 'Update my vote',
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB8D5FF),
+                  foregroundColor: const Color(0xFF10275D),
+                  minimumSize: const Size.fromHeight(54),
+                ),
+              ),
+            ),
+          ],
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -132,22 +133,21 @@ class _VotePageState extends State<VotePage> {
 
   Widget _restaurantOption(int index, RestaurantOption restaurant) {
     final isSelected = _selectedRestaurant == restaurant.name;
-
+    final imageUrl = widget.store.restaurantImageUrl(restaurant.imagePath);
     return Material(
       color: isSelected ? const Color(0xFFEAF1FF) : Colors.white,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         key: ValueKey('restaurant-choice-$index'),
         borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          setState(() {
-            _selectedRestaurant = restaurant.name;
-            _selectedDish = null;
-          });
-        },
+        onTap: widget.group.isClosed
+            ? null
+            : () => setState(() {
+                _selectedRestaurant = restaurant.name;
+                _errorMessage = null;
+              }),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
@@ -157,81 +157,58 @@ class _VotePageState extends State<VotePage> {
               width: isSelected ? 2 : 1,
             ),
           ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      restaurant.name,
-                      style: const TextStyle(
-                        color: Color(0xFF172A50),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+              if (imageUrl != null)
+                Image.network(
+                  imageUrl,
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _imagePlaceholder(),
+                )
+              else
+                _imagePlaceholder(),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            restaurant.name,
+                            style: const TextStyle(
+                              color: Color(0xFF172A50),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            restaurant.description,
+                            style: const TextStyle(
+                              color: Color(0xFF52617A),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  Icon(
-                    isSelected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    color: const Color(0xFF315EC4),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: restaurant.dishes
-                    .map((dish) => _dishLabel(dish))
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _dishOption(int index, String dish) {
-    final isSelected = _selectedDish == dish;
-    return Material(
-      color: isSelected ? const Color(0xFFEAF1FF) : Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        key: ValueKey('dish-choice-$index'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() => _selectedDish = dish),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF8CADF2)
-                  : const Color(0xFFE1E7F1),
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  dish,
-                  style: const TextStyle(
-                    color: Color(0xFF172A50),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                    const SizedBox(width: 12),
+                    Icon(
+                      isSelected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      color: const Color(0xFF315EC4),
+                    ),
+                  ],
                 ),
               ),
-              Icon(
-                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: const Color(0xFF315EC4),
-              ),
             ],
           ),
         ),
@@ -239,16 +216,36 @@ class _VotePageState extends State<VotePage> {
     );
   }
 
-  Widget _dishLabel(String dish) {
+  Widget _imagePlaceholder() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF1FF),
-        borderRadius: BorderRadius.circular(20),
+      height: 100,
+      width: double.infinity,
+      color: const Color(0xFFFFF1D8),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.restaurant_rounded,
+        size: 40,
+        color: Color(0xFFB96B30),
       ),
-      child: Text(
-        dish,
-        style: const TextStyle(color: Color(0xFF35517D), fontSize: 12),
+    );
+  }
+
+  Widget _resultsButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        key: const ValueKey('closed-poll-results'),
+        onPressed: () => Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ResultsPage(
+              store: widget.store,
+              group: widget.group,
+              memberName: widget.memberName,
+            ),
+          ),
+        ),
+        icon: const Icon(Icons.poll_rounded),
+        label: const Text('See poll results'),
       ),
     );
   }
@@ -263,7 +260,6 @@ class _VotePageState extends State<VotePage> {
         inviteCode: widget.group.inviteCode,
         memberName: widget.memberName,
         restaurantName: _selectedRestaurant!,
-        dishName: _selectedDish!,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(

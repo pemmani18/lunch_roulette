@@ -1,27 +1,44 @@
 class RestaurantOption {
   const RestaurantOption({
     required this.name,
-    required this.dishes,
+    required this.description,
+    this.imagePath,
     this.voteCount = 0,
-    this.dishVoteCounts = const {},
   });
 
   final String name;
-  final List<String> dishes;
+  final String description;
+  final String? imagePath;
   final int voteCount;
-  final Map<String, int> dishVoteCounts;
 }
 
 class LunchVote {
-  const LunchVote({
-    required this.memberName,
-    required this.restaurantName,
-    required this.dishName,
-  });
+  const LunchVote({required this.memberName, required this.restaurantName});
 
   final String memberName;
   final String restaurantName;
-  final String dishName;
+}
+
+class LunchNotification {
+  const LunchNotification({
+    required this.id,
+    required this.groupId,
+    required this.inviteCode,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    this.readAt,
+  });
+
+  final String id;
+  final String groupId;
+  final String inviteCode;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get isRead => readAt != null;
 }
 
 class LunchGroup {
@@ -29,55 +46,32 @@ class LunchGroup {
     required this.name,
     required this.inviteCode,
     required this.restaurants,
+    required this.deadline,
+    this.id,
+    this.isCreator = false,
+    this.myVote,
     this.voteCount = 0,
   });
 
+  final String? id;
   final String name;
   final String inviteCode;
+  final bool isCreator;
   final List<RestaurantOption> restaurants;
+  DateTime deadline;
+  LunchVote? myVote;
   final int voteCount;
   final Map<String, LunchVote> _votesByMember = {};
+  final Set<String> _participantKeys = {};
 
   int get totalVotes =>
       _votesByMember.isEmpty ? voteCount : _votesByMember.length;
 
+  bool get isClosed => !DateTime.now().isBefore(deadline);
+
   Iterable<LunchVote> get votes => _votesByMember.values;
 
-  void recordVote(LunchVote vote) {
-    _votesByMember[_memberKey(vote.memberName)] = vote;
-  }
-
-  int votesForRestaurant(String restaurantName) {
-    if (_votesByMember.isNotEmpty) {
-      return _votesByMember.values
-          .where((vote) => vote.restaurantName == restaurantName)
-          .length;
-    }
-
-    return restaurants
-            .where((restaurant) => restaurant.name == restaurantName)
-            .firstOrNull
-            ?.voteCount ??
-        0;
-  }
-
-  int votesForDish(String restaurantName, String dishName) {
-    if (_votesByMember.isNotEmpty) {
-      return _votesByMember.values
-          .where(
-            (vote) =>
-                vote.restaurantName == restaurantName &&
-                vote.dishName == dishName,
-          )
-          .length;
-    }
-
-    return restaurants
-            .where((restaurant) => restaurant.name == restaurantName)
-            .firstOrNull
-            ?.dishVoteCounts[dishName] ??
-        0;
-  }
+  bool get hasParticipants => _participantKeys.isNotEmpty;
 
   String? get leadingRestaurant {
     if (totalVotes == 0) return null;
@@ -92,19 +86,28 @@ class LunchGroup {
         );
   }
 
-  String? leadingDishFor(String restaurantName) {
-    final restaurant = restaurants
-        .where((item) => item.name == restaurantName)
-        .firstOrNull;
-    if (restaurant == null) return null;
+  void recordVote(LunchVote vote) {
+    _votesByMember[_memberKey(vote.memberName)] = vote;
+    join(vote.memberName);
+    myVote = vote;
+  }
 
-    return restaurant.dishes.reduce(
-      (leader, candidate) =>
-          votesForDish(restaurantName, candidate) >
-              votesForDish(restaurantName, leader)
-          ? candidate
-          : leader,
-    );
+  void join(String memberName) {
+    _participantKeys.add(_memberKey(memberName));
+  }
+
+  int votesForRestaurant(String restaurantName) {
+    if (_votesByMember.isNotEmpty) {
+      return _votesByMember.values
+          .where((vote) => vote.restaurantName == restaurantName)
+          .length;
+    }
+
+    return restaurants
+            .where((restaurant) => restaurant.name == restaurantName)
+            .firstOrNull
+            ?.voteCount ??
+        0;
   }
 
   static String _memberKey(String name) => name.trim().toLowerCase();

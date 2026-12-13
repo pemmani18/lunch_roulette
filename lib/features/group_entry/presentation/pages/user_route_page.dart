@@ -1,18 +1,35 @@
+import 'package:lunch_roulette/features/account/presentation/pages/profile_page.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/create_group_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/join_group_page.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/notification_center_page.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/poll_history_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/widgets/choice_card.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class UserRoutePage extends StatelessWidget {
-  const UserRoutePage({required this.store, this.onSignOut, super.key});
+  const UserRoutePage({
+    required this.store,
+    this.client,
+    this.pushSetupError,
+    this.onSignOut,
+    super.key,
+  });
 
   final GroupRepository store;
+  final SupabaseClient? client;
+  final String? pushSetupError;
   final Future<void> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
+    final user = client?.auth.currentUser;
+    final metadataName = user?.userMetadata?['display_name'];
+    final memberName = metadataName is String && metadataName.trim().isNotEmpty
+        ? metadataName.trim()
+        : user?.email?.split('@').first ?? 'You';
     return AppPageShell(
       maxWidth: 960,
       child: LayoutBuilder(
@@ -52,8 +69,54 @@ class UserRoutePage extends StatelessWidget {
                       letterSpacing: 1.8,
                     ),
                   ),
+                  const Spacer(),
+                  PopupMenuButton<String>(
+                    tooltip: 'Account and polls',
+                    iconColor: Colors.white,
+                    onSelected: (choice) {
+                      if (choice == 'notifications') {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => NotificationCenterPage(
+                              store: store,
+                              memberName: memberName,
+                            ),
+                          ),
+                        );
+                      } else if (choice == 'history') {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PollHistoryPage(
+                              store: store,
+                              memberName: memberName,
+                            ),
+                          ),
+                        );
+                      } else if (choice == 'profile' && client != null) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ProfilePage(client: client!),
+                          ),
+                        );
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'notifications',
+                        child: Text('Notifications'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'history',
+                        child: Text('My poll history'),
+                      ),
+                      if (client != null)
+                        const PopupMenuItem(
+                          value: 'profile',
+                          child: Text('Edit profile'),
+                        ),
+                    ],
+                  ),
                   if (onSignOut != null) ...[
-                    const Spacer(),
                     IconButton(
                       key: const ValueKey('sign-out'),
                       tooltip: 'Sign out',
@@ -64,6 +127,24 @@ class UserRoutePage extends StatelessWidget {
                   ],
                 ],
               ),
+              if (pushSetupError != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE9C9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    pushSetupError!,
+                    style: const TextStyle(
+                      color: Color(0xFF58351D),
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 52),
               const Text(
                 'GOOD FOOD.\nNO GROUP CHAT DEBATE.',
@@ -126,6 +207,22 @@ class UserRoutePage extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('open-poll-history'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          PollHistoryPage(store: store, memberName: memberName),
+                    ),
+                  ),
+                  icon: const Icon(Icons.history_rounded),
+                  label: const Text('My participated polls'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                ),
               ),
               const SizedBox(height: 24),
               Center(

@@ -59,7 +59,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('admin can create a group and cast a restaurant and dish vote', (
+  testWidgets('admin creates restaurant-only options and can change a vote', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -72,12 +72,23 @@ void main() {
 
     await _enterText(tester, 'group-name-field', 'Friday lunch');
     await _enterText(tester, 'restaurant-name-0', 'Nori House');
-    await _enterText(tester, 'restaurant-dishes-0', 'Miso ramen, Crispy tofu');
+    await _enterText(
+      tester,
+      'restaurant-description-0',
+      'Fresh noodles and a cozy room.',
+    );
     await _enterText(tester, 'restaurant-name-1', 'Green Table');
-    await _enterText(tester, 'restaurant-dishes-1', 'Falafel bowl, Lemon rice');
+    await _enterText(
+      tester,
+      'restaurant-description-1',
+      'Bright bowls with local vegetables.',
+    );
     await tester.ensureVisible(
       find.byKey(const ValueKey('create-group-submit')),
     );
+    await tester.pump();
+    await tester.dragFrom(const Offset(190, 700), const Offset(0, -300));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('create-group-submit')));
     await pumpRoute(tester);
     expect(tester.takeException(), isNull);
@@ -97,18 +108,6 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('restaurant-choice-0')));
     await tester.pump();
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('vote-continue')))
-          .onPressed,
-      isNotNull,
-    );
-    await tester.tap(find.byKey(const ValueKey('vote-continue')));
-    await pumpRoute(tester);
-    expect(tester.takeException(), isNull);
-    expect(find.text('DISHES AT NORI HOUSE'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('dish-choice-0')));
-    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('vote-submit')));
     await pumpRoute(tester);
 
@@ -116,7 +115,30 @@ void main() {
       find.byKey(const ValueKey('leading-restaurant')),
     );
     expect(winner.data, 'Nori House');
-    expect(find.text('Top dish: Miso ramen'), findsOneWidget);
+    expect(group.totalVotes, 1);
+    expect(
+      group.restaurants.first.description,
+      'Fresh noodles and a cozy room.',
+    );
+
+    await tester.ensureVisible(find.byKey(const ValueKey('change-vote')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('change-vote')));
+    await pumpRoute(tester);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('restaurant-choice-1')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('restaurant-choice-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('vote-submit')));
+    await pumpRoute(tester);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('leading-restaurant')))
+          .data,
+      'Green Table',
+    );
     expect(group.totalVotes, 1);
     expect(tester.takeException(), isNull);
   });
@@ -130,9 +152,10 @@ void main() {
     final group = await store.createGroup(
       name: 'Team lunch',
       restaurants: const [
-        RestaurantOption(name: 'Nori House', dishes: ['Miso ramen']),
-        RestaurantOption(name: 'Green Table', dishes: ['Falafel bowl']),
+        RestaurantOption(name: 'Nori House', description: 'Fresh ramen.'),
+        RestaurantOption(name: 'Green Table', description: 'Falafel bowls.'),
       ],
+      deadline: DateTime.now().add(const Duration(hours: 1)),
     );
 
     await tester.pumpWidget(MyApp(store: store));
@@ -150,10 +173,6 @@ void main() {
     await pumpRoute(tester);
 
     await tester.tap(find.byKey(const ValueKey('restaurant-choice-1')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('vote-continue')));
-    await pumpRoute(tester);
-    await tester.tap(find.byKey(const ValueKey('dish-choice-0')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('vote-submit')));
     await pumpRoute(tester);
