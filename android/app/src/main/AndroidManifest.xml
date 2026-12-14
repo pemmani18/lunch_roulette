@@ -2,17 +2,17 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Lunch Roulette"
-        android:name="${applicationname}"
+        android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name=".mainactivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:launchmode="singletop"
-            android:taskaffinity=""
-            android:theme="@style/launchtheme"
-            android:configchanges="orientation|keyboardhidden|keyboard|screensize|smallestscreensize|locale|layoutdirection|fontscale|screenlayout|density|uimode"
-            android:hardwareaccelerated="true"
-            android:windowsoftinputmode="adjustresize">
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
             <!-- specifies an android theme to apply to this activity as soon as
                  the android process has started. this theme is visible to the user
                  while the flutter ui initializes. after that, this theme continues
