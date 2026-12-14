@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/results_page.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +69,7 @@ class _VotePageState extends State<VotePage> {
           Text(
             '${widget.group.name.toUpperCase()} · ${widget.group.restaurants.length} OPTIONS',
             style: const TextStyle(
-              color: Color(0xFFB8D5FF),
+              color: AppPalette.cyan,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.3,
@@ -77,7 +78,7 @@ class _VotePageState extends State<VotePage> {
           const SizedBox(height: 8),
           Text(
             'Voting closes ${MaterialLocalizations.of(context).formatFullDate(widget.group.deadline)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(widget.group.deadline))}',
-            style: const TextStyle(color: Color(0xFFD8E5FF)),
+            style: const TextStyle(color: AppPalette.textSoft),
           ),
           const SizedBox(height: 18),
           ...widget.group.restaurants.indexed.map(
@@ -90,7 +91,7 @@ class _VotePageState extends State<VotePage> {
             const SizedBox(height: 12),
             const Text(
               'This poll is closed. The final results are ready to view.',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: AppPalette.text),
             ),
             const SizedBox(height: 12),
             _resultsButton(),
@@ -111,8 +112,8 @@ class _VotePageState extends State<VotePage> {
                       : 'Update my vote',
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFB8D5FF),
-                  foregroundColor: const Color(0xFF10275D),
+                  backgroundColor: AppPalette.blue,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(54),
                 ),
               ),
@@ -134,30 +135,30 @@ class _VotePageState extends State<VotePage> {
   Widget _restaurantOption(int index, RestaurantOption restaurant) {
     final isSelected = _selectedRestaurant == restaurant.name;
     final imageUrl = widget.store.restaurantImageUrl(restaurant.imagePath);
-    return Material(
-      color: isSelected ? const Color(0xFFEAF1FF) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        key: ValueKey('restaurant-choice-$index'),
-        borderRadius: BorderRadius.circular(18),
-        onTap: widget.group.isClosed
-            ? null
-            : () => setState(() {
-                _selectedRestaurant = restaurant.name;
-                _errorMessage = null;
-              }),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF8CADF2)
-                  : const Color(0xFFE1E7F1),
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: isSelected ? AppPalette.surfaceRaised : AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+        border: Border.all(
+          color: isSelected ? AppPalette.cyan : AppPalette.border,
+          width: isSelected ? 2 : 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('restaurant-choice-$index'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: widget.group.isClosed
+              ? null
+              : () => setState(() {
+                  _selectedRestaurant = restaurant.name;
+                  _errorMessage = null;
+                }),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -183,7 +184,7 @@ class _VotePageState extends State<VotePage> {
                           Text(
                             restaurant.name,
                             style: const TextStyle(
-                              color: Color(0xFF172A50),
+                              color: AppPalette.text,
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                             ),
@@ -192,7 +193,7 @@ class _VotePageState extends State<VotePage> {
                           Text(
                             restaurant.description,
                             style: const TextStyle(
-                              color: Color(0xFF52617A),
+                              color: AppPalette.textSoft,
                               height: 1.35,
                             ),
                           ),
@@ -204,7 +205,7 @@ class _VotePageState extends State<VotePage> {
                       isSelected
                           ? Icons.radio_button_checked_rounded
                           : Icons.radio_button_off_rounded,
-                      color: const Color(0xFF315EC4),
+                      color: AppPalette.cyan,
                     ),
                   ],
                 ),
@@ -220,12 +221,12 @@ class _VotePageState extends State<VotePage> {
     return Container(
       height: 100,
       width: double.infinity,
-      color: const Color(0xFFFFF1D8),
+      color: AppPalette.surfaceRaised,
       alignment: Alignment.center,
       child: const Icon(
         Icons.restaurant_rounded,
         size: 40,
-        color: Color(0xFFB96B30),
+        color: AppPalette.food,
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/results_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +53,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
                 LengthLimitingTextInputFormatter(10),
               ],
               style: const TextStyle(
-                color: Color(0xFF173FA6),
+                color: AppPalette.text,
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 5,
@@ -101,8 +102,8 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
               icon: const Icon(Icons.arrow_forward_rounded),
               label: const Text('Show me the options'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB8D5FF),
-                foregroundColor: const Color(0xFF10275D),
+                backgroundColor: AppPalette.blue,
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(54),
               ),
             ),
@@ -117,8 +118,9 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+        border: Border.all(color: AppPalette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,7 +129,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
           Text(
             label.toUpperCase(),
             style: const TextStyle(
-              color: Color(0xFF52617A),
+              color: AppPalette.cyan,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.2,

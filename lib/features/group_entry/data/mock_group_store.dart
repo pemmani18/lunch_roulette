@@ -11,6 +11,7 @@ class MockGroupStore implements GroupRepository {
 
   final Random _random;
   final Map<String, LunchGroup> _groupsByCode = {};
+  final List<LunchNotification> _notifications = [];
 
   @override
   Future<LunchGroup> createGroup({
@@ -80,11 +81,12 @@ class MockGroupStore implements GroupRepository {
       deadline: deadline,
       isCreator: true,
       restaurants: List.unmodifiable(
-        restaurants.map(
-          (restaurant) => RestaurantOption(
-            name: restaurant.name.trim(),
-            description: restaurant.description.trim(),
-            imagePath: restaurant.imagePath,
+        restaurants.indexed.map(
+          (entry) => RestaurantOption(
+            id: '$code-${entry.$1}',
+            name: entry.$2.name.trim(),
+            description: entry.$2.description.trim(),
+            imagePath: entry.$2.imagePath,
           ),
         ),
       ),
@@ -125,8 +127,104 @@ class MockGroupStore implements GroupRepository {
     if (group.isClosed || !deadline.isAfter(DateTime.now())) {
       throw StateError('Only open polls can have a future deadline.');
     }
-    group.deadline = deadline;
+    return updatePoll(
+      inviteCode: inviteCode,
+      name: group.name,
+      restaurants: group.restaurants,
+      deadline: deadline,
+    );
+  }
+
+  @override
+  Future<LunchGroup> updatePoll({
+    required String inviteCode,
+    required String name,
+    required List<RestaurantOption> restaurants,
+    required DateTime deadline,
+  }) async {
+    final group = await findGroup(inviteCode);
+    if (group == null) {
+      throw ArgumentError.value(
+        inviteCode,
+        'inviteCode',
+        'No group exists for this invite code.',
+      );
+    }
+    if (!group.isCreator) {
+      throw StateError('Only the creator can update this poll.');
+    }
+    if (name.trim().isEmpty || name.trim().length > 80) {
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Group name must be 1 to 80 characters.',
+      );
+    }
+    if (restaurants.length < 2 || restaurants.length > 20) {
+      throw ArgumentError.value(
+        restaurants,
+        'restaurants',
+        'Add between 2 and 20 restaurants.',
+      );
+    }
+    if (!deadline.isAfter(DateTime.now())) {
+      throw ArgumentError.value(
+        deadline,
+        'deadline',
+        'Poll deadline must be in the future.',
+      );
+    }
+    final names = restaurants
+        .map((restaurant) => restaurant.name.trim().toLowerCase())
+        .toSet();
+    if (names.length != restaurants.length ||
+        restaurants.any(
+          (restaurant) =>
+              restaurant.name.trim().isEmpty ||
+              restaurant.name.trim().length > 80 ||
+              restaurant.description.trim().isEmpty ||
+              restaurant.description.trim().length > 240,
+        )) {
+      throw ArgumentError.value(
+        restaurants,
+        'restaurants',
+        'Add distinct restaurant names and descriptions within the limits.',
+      );
+    }
+
+    group.updateDetails(
+      name: name.trim(),
+      restaurants: restaurants.indexed
+          .map(
+            (entry) => RestaurantOption(
+              id: entry.$2.id ?? '${group.inviteCode}-${entry.$1}',
+              name: entry.$2.name.trim(),
+              description: entry.$2.description.trim(),
+              imagePath: entry.$2.imagePath,
+            ),
+          )
+          .toList(growable: false),
+      deadline: deadline,
+    );
+    _notifyParticipants(group);
     return group;
+  }
+
+  @override
+  Future<void> deletePoll({required String inviteCode}) async {
+    final normalizedCode = inviteCode.trim().toUpperCase();
+    final group = _groupsByCode[normalizedCode];
+    if (group == null) {
+      throw ArgumentError.value(
+        inviteCode,
+        'inviteCode',
+        'No group exists for this invite code.',
+      );
+    }
+    _groupsByCode.remove(normalizedCode);
+    _notifications.removeWhere(
+      (notification) => notification.inviteCode == normalizedCode,
+    );
   }
 
   @override
@@ -161,8 +259,15 @@ class MockGroupStore implements GroupRepository {
       );
     }
 
+    final previousVoteId = group.voteIdForMember(trimmedMemberName);
+    final selectedRestaurant = restaurant;
     group.recordVote(
-      LunchVote(memberName: trimmedMemberName, restaurantName: restaurantName),
+      LunchVote(
+        voteId: previousVoteId ?? _newVoteId(),
+        restaurantId: selectedRestaurant.id,
+        memberName: trimmedMemberName,
+        restaurantName: restaurantName,
+      ),
     );
     return group;
   }
@@ -173,10 +278,27 @@ class MockGroupStore implements GroupRepository {
       .toList(growable: false);
 
   @override
-  Future<List<LunchNotification>> notifications() async => const [];
+  Future<List<LunchNotification>> notifications() async =>
+      List.unmodifiable(_notifications.reversed);
 
   @override
-  Future<void> markNotificationRead(String id) async {}
+  Future<void> markNotificationRead(String id) async {
+    final index = _notifications.indexWhere(
+      (notification) => notification.id == id,
+    );
+    if (index < 0) return;
+    final current = _notifications[index];
+    _notifications[index] = LunchNotification(
+      id: current.id,
+      groupId: current.groupId,
+      inviteCode: current.inviteCode,
+      title: current.title,
+      body: current.body,
+      createdAt: current.createdAt,
+      type: current.type,
+      readAt: DateTime.now(),
+    );
+  }
 
   @override
   Future<String> uploadRestaurantImage({
@@ -200,5 +322,32 @@ class MockGroupStore implements GroupRepository {
       ).join();
     } while (_groupsByCode.containsKey(code));
     return code;
+  }
+
+  String _newVoteId() => List.generate(
+    32,
+    (_) => _codeCharacters[_random.nextInt(_codeCharacters.length)],
+  ).join();
+
+  void _notifyParticipants(LunchGroup group) {
+    _notifications.removeWhere(
+      (existing) =>
+          existing.inviteCode == group.inviteCode &&
+          existing.type == 'poll_updated',
+    );
+    for (final participant in group.participantKeys) {
+      _notifications.add(
+        LunchNotification(
+          id: '${group.inviteCode}-$participant-${DateTime.now().microsecondsSinceEpoch}',
+          groupId: group.id ?? group.inviteCode,
+          inviteCode: group.inviteCode,
+          title: 'Lunch poll updated',
+          body:
+              'The poll "${group.name}" changed. Review the options and cast or update your vote.',
+          createdAt: DateTime.now(),
+          type: 'poll_updated',
+        ),
+      );
+    }
   }
 }

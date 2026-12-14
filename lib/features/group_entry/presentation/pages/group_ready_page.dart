@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,8 +56,9 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
             width: double.infinity,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
+              color: AppPalette.surface,
+              borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+              border: Border.all(color: AppPalette.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +66,7 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
                 const Text(
                   'YOUR INVITE CODE',
                   style: TextStyle(
-                    color: Color(0xFF52617A),
+                    color: AppPalette.cyan,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
@@ -78,7 +80,7 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
                         _group.inviteCode,
                         key: const ValueKey('invite-code'),
                         style: const TextStyle(
-                          color: Color(0xFF173FA6),
+                          color: AppPalette.text,
                           fontSize: 38,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 5,
@@ -105,17 +107,17 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
                 const SizedBox(height: 8),
                 Text(
                   '${_group.restaurants.length} restaurant options · 10-character invite code',
-                  style: const TextStyle(color: Color(0xFF52617A)),
+                  style: const TextStyle(color: AppPalette.muted),
                 ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Icon(Icons.timer_outlined, color: Color(0xFF315EC4)),
+                    const Icon(Icons.timer_outlined, color: AppPalette.cyan),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Closes ${MaterialLocalizations.of(context).formatFullDate(_group.deadline)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_group.deadline))}',
-                        style: const TextStyle(color: Color(0xFF52617A)),
+                        style: const TextStyle(color: AppPalette.textSoft),
                       ),
                     ),
                     TextButton(
@@ -142,19 +144,19 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              color: AppPalette.surface,
+              borderRadius: BorderRadius.circular(AppPalette.radius),
+              border: Border.all(color: AppPalette.border),
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded, color: Color(0xFFB8D5FF)),
+                Icon(Icons.info_outline_rounded, color: AppPalette.cyan),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Anyone with this code can join and vote. Share it only with your group.',
-                    style: TextStyle(color: Colors.white, height: 1.4),
+                    style: TextStyle(color: AppPalette.textSoft, height: 1.4),
                   ),
                 ),
               ],
@@ -169,8 +171,8 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
               icon: const Icon(Icons.how_to_vote_rounded),
               label: const Text('Preview ballot as host'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB8D5FF),
-                foregroundColor: const Color(0xFF10275D),
+                backgroundColor: AppPalette.blue,
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(54),
               ),
             ),
@@ -183,7 +185,7 @@ class _GroupReadyPageState extends State<GroupReadyPage> {
                   Navigator.of(context).popUntil((route) => route.isFirst),
               child: const Text(
                 'Back to group list',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: AppPalette.text),
               ),
             ),
           ),

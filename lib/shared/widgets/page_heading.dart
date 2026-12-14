@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 
 class PageHeading extends StatelessWidget {
   const PageHeading({
@@ -26,7 +27,7 @@ class PageHeading extends StatelessWidget {
                 onPressed: onBack,
                 tooltip: 'Go back',
                 icon: const Icon(Icons.arrow_back_rounded),
-                color: Colors.white,
+                color: AppPalette.text,
               ),
               const SizedBox(width: 8),
             ],
@@ -36,7 +37,7 @@ class PageHeading extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Color(0xFFB8D5FF),
+                  color: AppPalette.cyan,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.8,
@@ -45,21 +46,21 @@ class PageHeading extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           title,
           style: const TextStyle(
-            color: Colors.white,
-            fontSize: 34,
+            color: AppPalette.text,
+            fontSize: 32,
             height: 1.08,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
           subtitle,
           style: const TextStyle(
-            color: Color(0xFFD8E5FF),
+            color: AppPalette.textSoft,
             fontSize: 16,
             height: 1.45,
           ),

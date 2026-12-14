@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 
 class ChoiceCard extends StatelessWidget {
   const ChoiceCard({
@@ -20,17 +21,22 @@ class ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: color,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
         child: Container(
           width: width,
           constraints: const BoxConstraints(minHeight: 148),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+            borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, color.withValues(alpha: 0.72)],
+            ),
+            border: Border.all(color: AppPalette.cyan.withValues(alpha: 0.24)),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.16),
@@ -46,7 +52,7 @@ class ChoiceCard extends StatelessWidget {
               Text(
                 miniText,
                 style: const TextStyle(
-                  color: Colors.white70,
+                  color: AppPalette.textSoft,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),

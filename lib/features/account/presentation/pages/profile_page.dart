@@ -1,12 +1,23 @@
+import 'package:lunch_roulette/features/auth/presentation/pages/policy_library_page.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({required this.client, super.key});
+  const ProfilePage({
+    required this.client,
+    this.bottomNavigationBar,
+    this.onSignOut,
+    this.showBackButton = true,
+    super.key,
+  });
 
   final SupabaseClient client;
+  final Widget? bottomNavigationBar;
+  final Future<void> Function()? onSignOut;
+  final bool showBackButton;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -21,6 +32,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _errorMessage;
   var _isSavingProfile = false;
   var _isChangingPassword = false;
+  var _isPasswordSectionExpanded = false;
 
   @override
   void initState() {
@@ -45,6 +57,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final email = widget.client.auth.currentUser?.email ?? '';
     return AppPageShell(
+      bottomNavigationBar: widget.bottomNavigationBar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -52,7 +65,9 @@ class _ProfilePageState extends State<ProfilePage> {
             eyebrow: 'YOUR ACCOUNT',
             title: 'Profile & security.',
             subtitle: 'Keep your name and sign-in details up to date.',
-            onBack: () => Navigator.of(context).maybePop(),
+            onBack: widget.showBackButton
+                ? () => Navigator.of(context).maybePop()
+                : null,
           ),
           const SizedBox(height: 24),
           _sectionCard(
@@ -88,60 +103,148 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: 18),
-          _sectionCard(
-            title: 'CHANGE PASSWORD',
-            children: [
-              TextField(
-                key: const ValueKey('current-password'),
-                controller: _currentPassword,
-                obscureText: true,
-                autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(
-                  labelText: 'Current password',
-                  border: OutlineInputBorder(),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppPalette.surface,
+              borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+              border: Border.all(color: AppPalette.border),
+            ),
+            child: Material(
+              color: AppPalette.surface,
+              borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+              clipBehavior: Clip.antiAlias,
+              child: Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const ValueKey('password-section'),
+                  initiallyExpanded: _isPasswordSectionExpanded,
+                  onExpansionChanged: (expanded) {
+                    setState(() => _isPasswordSectionExpanded = expanded);
+                  },
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 18),
+                  childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                  title: const Text(
+                    'Change password',
+                    style: TextStyle(
+                      color: AppPalette.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: const Text('Update your sign-in details'),
+                  children: [
+                    TextField(
+                      key: const ValueKey('current-password'),
+                      controller: _currentPassword,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.password],
+                      decoration: const InputDecoration(
+                        labelText: 'Current password',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final newPasswordField = TextField(
+                          key: const ValueKey('new-password'),
+                          controller: _newPassword,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.newPassword],
+                          decoration: const InputDecoration(
+                            labelText: 'New password',
+                            border: OutlineInputBorder(),
+                          ),
+                        );
+                        final confirmationField = TextField(
+                          key: const ValueKey('confirm-new-password'),
+                          controller: _confirmPassword,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Confirm new password',
+                            border: OutlineInputBorder(),
+                          ),
+                        );
+                        if (constraints.maxWidth < 480) {
+                          return Column(
+                            children: [
+                              newPasswordField,
+                              const SizedBox(height: 10),
+                              confirmationField,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: newPasswordField),
+                            const SizedBox(width: 12),
+                            Expanded(child: confirmationField),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Use at least 8 characters.',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AppPalette.muted),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        key: const ValueKey('change-password'),
+                        onPressed: _isChangingPassword ? null : _changePassword,
+                        child: Text(
+                          _isChangingPassword ? 'Updating…' : 'Change password',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('new-password'),
-                controller: _newPassword,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  labelText: 'New password',
-                  helperText: 'Use at least 8 characters.',
-                  border: OutlineInputBorder(),
-                ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            key: const ValueKey('profile-policies'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PolicyLibraryPage(),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('confirm-new-password'),
-                controller: _confirmPassword,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm new password',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  key: const ValueKey('change-password'),
-                  onPressed: _isChangingPassword ? null : _changePassword,
-                  child: Text(
-                    _isChangingPassword ? 'Updating…' : 'Change password',
+            ),
+            icon: const Icon(Icons.policy_outlined),
+            label: const Text('Policies & agreements'),
+          ),
+          if (widget.onSignOut != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('profile-sign-out'),
+                onPressed: widget.onSignOut,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Sign out'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppPalette.danger,
+                  side: BorderSide(
+                    color: AppPalette.danger.withValues(alpha: 0.6),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
           if (_errorMessage != null) ...[
             const SizedBox(height: 14),
             Text(
               _errorMessage!,
               key: const ValueKey('profile-error'),
-              style: const TextStyle(color: Color(0xFFFFC7C7)),
+              style: const TextStyle(color: AppPalette.danger),
             ),
           ],
           if (_message != null) ...[
@@ -149,7 +252,7 @@ class _ProfilePageState extends State<ProfilePage> {
             Text(
               _message!,
               key: const ValueKey('profile-message'),
-              style: const TextStyle(color: Color(0xFFD8E5FF)),
+              style: const TextStyle(color: AppPalette.textSoft),
             ),
           ],
         ],
@@ -162,8 +265,9 @@ class _ProfilePageState extends State<ProfilePage> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+        border: Border.all(color: AppPalette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,7 +275,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             title,
             style: const TextStyle(
-              color: Color(0xFF52617A),
+              color: AppPalette.cyan,
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.4,

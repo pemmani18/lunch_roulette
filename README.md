@@ -11,11 +11,18 @@ authentication, shared poll storage, and the in-app notification center.
 - Flutter UI depends on the `GroupRepository` interface. `SupabaseGroupRepository`
   is the production implementation; `MockGroupStore` keeps widget/unit tests local.
 - Supabase Auth identifies each account. A user's vote is unique per group and
-  tied to the authenticated user ID, so changing the display name cannot create
-  another vote.
+  tied to the authenticated user ID. Recasting updates the same poll-specific
+  vote ID, so changing a display name cannot create another vote.
 - PostgreSQL stores groups, restaurants, votes, poll deadlines, and in-app
-  notifications. Group creation and vote changes are transactional database
-  functions; one vote per account/group is enforced by a primary key.
+  notifications. Group creation, poll edits, and vote changes are transactional
+  database functions; one vote per account/group is enforced by a primary key.
+- The app includes versioned privacy, terms, community, user-content,
+  acceptable-use, safety, copyright, children/age, account/data deletion,
+  tracking, accessibility, and payments notices. Account creation
+  requires an unchecked-by-default consent checkbox; accepted versions are
+  recorded per account and updated policies must be accepted before continued
+  use. Keep the document versions in `LegalPolicies` aligned with the policy
+  version rows in the Supabase migration.
 - Row Level Security is enabled for every table. The client cannot query or
   mutate tables directly; authenticated clients can execute only the narrow
   functions used by the app. Group lookup returns vote totals, not voter names
@@ -26,8 +33,19 @@ authentication, shared poll storage, and the in-app notification center.
 The forward migrations are
 [`supabase/migrations/20261213000000_lunch_groups.sql`](supabase/migrations/20261213000000_lunch_groups.sql),
 [`supabase/migrations/20261214000000_lunch_roulette_v2.sql`](supabase/migrations/20261214000000_lunch_roulette_v2.sql),
-and
-[`supabase/migrations/20261214000100_remove_push_notification_support.sql`](supabase/migrations/20261214000100_remove_push_notification_support.sql).
+[`supabase/migrations/20261214000100_remove_push_notification_support.sql`](supabase/migrations/20261214000100_remove_push_notification_support.sql),
+[`supabase/migrations/20261215000000_policies_and_poll_management.sql`](supabase/migrations/20261215000000_policies_and_poll_management.sql).
+
+Before deploying the app, apply all pending migrations with `supabase db push`.
+The policy copy identifies Anjaneyulu (Sai) Pemmani, uses
+`pemmani18@gmail.com` for privacy/support requests, and names India / Andhra
+Pradesh as the intended jurisdiction. The minimum age and age-verification
+approach remain undecided; have the policy wording reviewed and settle those
+requirements before public release.
+
+The interface follows [`docs/design.md`](docs/design.md), adapted as a dark
+blue aurora theme for Lunch Roulette. The local lunch-bowl image is from
+[Unsplash](https://images.unsplash.com/photo-1546069901-ba9599a7e63c).
 
 ## Configure Supabase
 

@@ -4,7 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/group_ready_page.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
+import 'package:lunch_roulette/shared/widgets/food_photo_picker.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,7 +66,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                 child: Text(
                   'RESTAURANTS',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppPalette.text,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.4,
@@ -73,16 +75,22 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
               ),
               Text(
                 '${_restaurantDrafts.length} options',
-                style: const TextStyle(color: Color(0xFFD8E5FF)),
+                style: const TextStyle(color: AppPalette.textSoft),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          ...List.generate(
-            _restaurantDrafts.length,
-            (index) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _restaurantEditor(index, _restaurantDrafts[index]),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            child: Column(
+              children: List.generate(
+                _restaurantDrafts.length,
+                (index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _restaurantEditor(index, _restaurantDrafts[index]),
+                ),
+              ),
             ),
           ),
           TextButton.icon(
@@ -91,7 +99,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             icon: const Icon(Icons.add_circle_outline_rounded),
             label: const Text('Add another restaurant'),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
+              foregroundColor: AppPalette.cyan,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
@@ -119,8 +127,8 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                 _isSubmitting ? 'Preparing poll…' : 'Create group & invite',
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB8D5FF),
-                foregroundColor: const Color(0xFF10275D),
+                backgroundColor: AppPalette.blue,
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(56),
                 textStyle: const TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -135,9 +143,9 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+        border: Border.all(color: AppPalette.border),
       ),
       child: Column(
         children: [
@@ -147,7 +155,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                 child: Text(
                   'OPTION ${index + 1}',
                   style: const TextStyle(
-                    color: Color(0xFF45608E),
+                    color: AppPalette.cyan,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
@@ -160,7 +168,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                   tooltip: 'Remove restaurant',
                   onPressed: () => _removeRestaurant(draft),
                   icon: const Icon(Icons.close_rounded),
-                  color: const Color(0xFF52617A),
+                  color: AppPalette.muted,
                   visualDensity: VisualDensity.compact,
                 ),
             ],
@@ -185,65 +193,43 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
             maxLength: 240,
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                key: ValueKey('restaurant-image-$index'),
-                onPressed: _isSubmitting ? null : () => _pickImage(draft),
-                icon: const Icon(Icons.add_a_photo_outlined),
-                label: Text(
-                  draft.image == null ? 'Add a picture' : 'Change picture',
-                ),
-              ),
-              if (draft.image != null) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    draft.image!.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFF52617A)),
+          FoodPhotoPicker(
+            key: ValueKey('restaurant-image-$index'),
+            enabled: !_isSubmitting,
+            photoName: draft.image?.name,
+            preview: draft.image == null
+                ? null
+                : FutureBuilder<Uint8List>(
+                    future: draft.image!.readAsBytes(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Icon(
+                          Icons.broken_image_outlined,
+                          color: AppPalette.muted,
+                        );
+                      }
+                      if (snapshot.data == null) {
+                        return const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        );
+                      }
+                      return Image.memory(
+                        snapshot.data!,
+                        width: 58,
+                        height: 58,
+                        fit: BoxFit.cover,
+                      );
+                    },
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Remove picture',
-                  onPressed: _isSubmitting
-                      ? null
-                      : () => setState(() => draft.image = null),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ],
+            onPick: () => _pickImage(draft),
+            onRemove: draft.image == null
+                ? null
+                : () => setState(() => draft.image = null),
           ),
-          if (draft.image != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: FutureBuilder<Uint8List>(
-                future: draft.image!.readAsBytes(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const SizedBox(
-                      height: 96,
-                      child: Center(child: Text('Preview unavailable')),
-                    );
-                  }
-                  if (snapshot.data == null) {
-                    return const SizedBox(
-                      height: 96,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  return Image.memory(
-                    snapshot.data!,
-                    height: 120,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  );
-                },
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -253,13 +239,13 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radius),
+        border: Border.all(color: AppPalette.border),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: Color(0xFFB8D5FF)),
+          const Icon(Icons.timer_outlined, color: AppPalette.cyan),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -268,7 +254,7 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                 const Text(
                   'VOTING DEADLINE',
                   style: TextStyle(
-                    color: Color(0xFFD8E5FF),
+                    color: AppPalette.muted,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
@@ -277,12 +263,12 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
                 const SizedBox(height: 4),
                 Text(
                   MaterialLocalizations.of(context).formatFullDate(_deadline),
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: AppPalette.text),
                 ),
                 Text(
                   MaterialLocalizations.of(context)
                       .formatTimeOfDay(TimeOfDay.fromDateTime(_deadline)),
-                  style: const TextStyle(color: Color(0xFFD8E5FF)),
+                  style: const TextStyle(color: AppPalette.textSoft),
                 ),
               ],
             ),
@@ -320,11 +306,11 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         hintText: hint,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppPalette.navy,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD9E2F2)),
+          borderSide: const BorderSide(color: AppPalette.border),
         ),
       ),
     );

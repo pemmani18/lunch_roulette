@@ -2,6 +2,15 @@ import 'dart:typed_data';
 
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
 
+class PollImageCleanupException implements Exception {
+  const PollImageCleanupException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 abstract interface class GroupRepository {
   Future<LunchGroup> createGroup({
     required String name,
@@ -20,6 +29,15 @@ abstract interface class GroupRepository {
     required String inviteCode,
     required DateTime deadline,
   });
+
+  Future<LunchGroup> updatePoll({
+    required String inviteCode,
+    required String name,
+    required List<RestaurantOption> restaurants,
+    required DateTime deadline,
+  });
+
+  Future<void> deletePoll({required String inviteCode});
 
   Future<LunchGroup> recordVote({
     required String inviteCode,

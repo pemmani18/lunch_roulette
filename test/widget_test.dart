@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lunch_roulette/app.dart';
 import 'package:lunch_roulette/features/group_entry/data/mock_group_store.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/notification_center_page.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/user_route_page.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   tearDown(() {
@@ -17,9 +20,9 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
 
     await tester.pumpWidget(MyApp(store: MockGroupStore()));
-    await tester.pump(const Duration(seconds: 59));
+    await tester.pump(const Duration(milliseconds: 9900));
     final beforeLoop = _gradientRotation(tester).radians;
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
     final afterLoop = _gradientRotation(tester).radians;
     final directDifference = (afterLoop - beforeLoop).abs();
     final circularDifference = math.min(
@@ -59,6 +62,92 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('uses bottom tabs and shows notifications only on Home', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    final store = MockGroupStore();
+    await store.createGroup(
+      name: 'Created lunch',
+      restaurants: const [
+        RestaurantOption(name: 'Nori House', description: 'Fresh ramen.'),
+        RestaurantOption(name: 'Green Table', description: 'Seasonal bowls.'),
+      ],
+      deadline: DateTime.now().add(const Duration(hours: 1)),
+    );
+
+    await tester.pumpWidget(MyApp(store: store));
+
+    expect(find.byKey(const ValueKey('home-notifications')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-my-polls')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-profile')), findsOneWidget);
+    expect(find.byTooltip('Account and polls'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nav-my-polls')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Created lunch'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notifications')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nav-profile')));
+    await tester.pump();
+    expect(
+      find.text('Profile settings are available when signed in.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('home-notifications')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('nav-home')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-notifications')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps sign out in Profile and collapses password changes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'test-anon-key',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    var didSignOut = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UserRoutePage(
+          store: MockGroupStore(),
+          client: client,
+          onSignOut: () async {
+            didSignOut = true;
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('profile-sign-out')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nav-profile')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('profile-sign-out')), findsOneWidget);
+    expect(find.byKey(const ValueKey('current-password')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('password-section')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('current-password')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-sign-out')));
+    await tester.tap(find.byKey(const ValueKey('profile-sign-out')));
+    await tester.pump();
+    expect(didSignOut, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('admin creates restaurant-only options and can change a vote', (
     tester,
   ) async {
@@ -67,6 +156,9 @@ void main() {
     final store = MockGroupStore();
 
     await tester.pumpWidget(MyApp(store: store));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('create-group-action')),
+    );
     await tester.tap(find.byKey(const ValueKey('create-group-action')));
     await pumpRoute(tester);
 
@@ -159,6 +251,7 @@ void main() {
     );
 
     await tester.pumpWidget(MyApp(store: store));
+    await tester.ensureVisible(find.byKey(const ValueKey('join-group-action')));
     await tester.tap(find.byKey(const ValueKey('join-group-action')));
     await pumpRoute(tester);
     await tester.enterText(
@@ -182,6 +275,64 @@ void main() {
     );
     expect(winner.data, 'Green Table');
     expect(group.totalVotes, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('poll update notification opens the ballot to recast', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1000);
+    final store = MockGroupStore();
+    final group = await store.createGroup(
+      name: 'Team lunch',
+      restaurants: const [
+        RestaurantOption(name: 'Nori House', description: 'Fresh ramen.'),
+        RestaurantOption(name: 'Green Table', description: 'Seasonal bowls.'),
+      ],
+      deadline: DateTime.now().add(const Duration(hours: 1)),
+    );
+    await store.joinGroup(inviteCode: group.inviteCode, memberName: 'Sam');
+    await store.recordVote(
+      inviteCode: group.inviteCode,
+      memberName: 'Sam',
+      restaurantName: 'Nori House',
+    );
+    final voteId = group.myVote!.voteId;
+    await store.updatePoll(
+      inviteCode: group.inviteCode,
+      name: 'Updated team lunch',
+      restaurants: group.restaurants,
+      deadline: DateTime.now().add(const Duration(hours: 2)),
+    );
+    final notification = (await store.notifications()).first;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationCenterPage(store: store, memberName: 'Sam'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final notificationTile = find.byKey(
+      ValueKey('notification-${notification.id}'),
+    );
+    await tester.ensureVisible(notificationTile);
+    await tester.tap(notificationTile);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byKey(const ValueKey('vote-submit')), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('restaurant-choice-1')),
+    );
+    await tester.tap(find.byKey(const ValueKey('restaurant-choice-1')));
+    await tester.tap(find.byKey(const ValueKey('vote-submit')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(group.myVote?.restaurantName, 'Green Table');
+    expect(group.myVote?.voteId, voteId);
     expect(tester.takeException(), isNull);
   });
 }

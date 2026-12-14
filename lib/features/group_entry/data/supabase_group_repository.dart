@@ -68,14 +68,69 @@ class SupabaseGroupRepository implements GroupRepository {
     required String inviteCode,
     required DateTime deadline,
   }) async {
+    final group = await findGroup(inviteCode);
+    if (group == null) {
+      throw StateError('The poll no longer exists.');
+    }
+    return updatePoll(
+      inviteCode: inviteCode,
+      name: group.name,
+      restaurants: group.restaurants,
+      deadline: deadline,
+    );
+  }
+
+  @override
+  Future<LunchGroup> updatePoll({
+    required String inviteCode,
+    required String name,
+    required List<RestaurantOption> restaurants,
+    required DateTime deadline,
+  }) async {
     final response = await _client.rpc(
-      'update_lunch_group_deadline',
+      'update_lunch_group',
       params: {
         'p_invite_code': inviteCode.trim().toUpperCase(),
+        'p_group_name': name.trim(),
         'p_deadline': deadline.toUtc().toIso8601String(),
+        'p_restaurants': restaurants
+            .map(
+              (restaurant) => {
+                if (restaurant.id != null) 'id': restaurant.id,
+                'name': restaurant.name,
+                'description': restaurant.description,
+                'image_path': restaurant.imagePath,
+              },
+            )
+            .toList(),
       },
     );
     return _groupFromJson(_asJsonMap(response));
+  }
+
+  @override
+  Future<void> deletePoll({required String inviteCode}) async {
+    final group = await findGroup(inviteCode);
+    if (group == null) {
+      throw StateError('The poll no longer exists.');
+    }
+    await _client.rpc(
+      'delete_lunch_group',
+      params: {'p_invite_code': inviteCode.trim().toUpperCase()},
+    );
+    final imagePaths = group.restaurants
+        .map((restaurant) => restaurant.imagePath)
+        .whereType<String>()
+        .toSet()
+        .toList(growable: false);
+    if (imagePaths.isEmpty) return;
+    try {
+      await _client.storage.from(_imageBucket).remove(imagePaths);
+    } on Exception catch (error) {
+      throw PollImageCleanupException(
+        'The poll was deleted, but some restaurant images could not be removed: $error',
+      );
+    }
   }
 
   @override
@@ -178,12 +233,15 @@ class SupabaseGroupRepository implements GroupRepository {
             );
           }
           final imagePath = restaurant['image_path'];
-          if (imagePath != null && imagePath is! String) {
+          final restaurantId = restaurant['id'];
+          if (imagePath != null && imagePath is! String ||
+              restaurantId != null && restaurantId is! String) {
             throw const FormatException('Restaurant image path is invalid.');
           }
           return RestaurantOption(
             name: name,
             description: description,
+            id: restaurantId as String?,
             imagePath: imagePath as String?,
             voteCount: _asInt(restaurant['vote_count']),
           );
@@ -220,10 +278,20 @@ class SupabaseGroupRepository implements GroupRepository {
   LunchVote _voteFromJson(Map<String, dynamic> json) {
     final memberName = json['member_name'];
     final restaurantName = json['restaurant_name'];
-    if (memberName is! String || restaurantName is! String) {
+    final restaurantId = json['restaurant_id'];
+    final voteId = json['vote_id'];
+    if (memberName is! String ||
+        restaurantName is! String ||
+        restaurantId is! String ||
+        voteId is! String) {
       throw const FormatException('Your vote is missing required fields.');
     }
-    return LunchVote(memberName: memberName, restaurantName: restaurantName);
+    return LunchVote(
+      voteId: voteId,
+      restaurantId: restaurantId,
+      memberName: memberName,
+      restaurantName: restaurantName,
+    );
   }
 
   LunchNotification _notificationFromJson(Map<String, dynamic> json) {
@@ -232,6 +300,7 @@ class SupabaseGroupRepository implements GroupRepository {
     final inviteCode = json['invite_code'];
     final title = json['title'];
     final body = json['body'];
+    final type = json['notification_type'];
     final createdAt = json['created_at'];
     final readAt = json['read_at'];
     if (id is! String ||
@@ -239,6 +308,7 @@ class SupabaseGroupRepository implements GroupRepository {
         inviteCode is! String ||
         title is! String ||
         body is! String ||
+        type is! String ||
         createdAt is! String ||
         readAt != null && readAt is! String) {
       throw const FormatException('Notification response is invalid.');
@@ -249,6 +319,7 @@ class SupabaseGroupRepository implements GroupRepository {
       inviteCode: inviteCode,
       title: title,
       body: body,
+      type: type,
       createdAt: DateTime.parse(createdAt).toLocal(),
       readAt: readAt == null
           ? null

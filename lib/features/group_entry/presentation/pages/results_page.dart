@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:lunch_roulette/features/group_entry/domain/group_repository.dart';
 import 'package:lunch_roulette/features/group_entry/domain/models/lunch_group.dart';
+import 'package:lunch_roulette/features/group_entry/presentation/pages/edit_poll_page.dart';
 import 'package:lunch_roulette/features/group_entry/presentation/pages/vote_page.dart';
+import 'package:lunch_roulette/shared/theme/app_palette.dart';
 import 'package:lunch_roulette/shared/widgets/app_page_shell.dart';
 import 'package:lunch_roulette/shared/widgets/page_heading.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +28,7 @@ class ResultsPage extends StatefulWidget {
 class _ResultsPageState extends State<ResultsPage> {
   late LunchGroup _group;
   String? _deadlineError;
-  var _isUpdatingDeadline = false;
+  var _isDeleting = false;
   Timer? _deadlineTimer;
 
   @override
@@ -60,14 +62,14 @@ class _ResultsPageState extends State<ResultsPage> {
           const SizedBox(height: 10),
           Text(
             'Voting ${_group.isClosed ? 'closed' : 'closes'} ${MaterialLocalizations.of(context).formatFullDate(_group.deadline)} at ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(_group.deadline))}',
-            style: const TextStyle(color: Color(0xFFD8E5FF)),
+            style: const TextStyle(color: AppPalette.textSoft),
           ),
           if (_group.myVote != null) ...[
             const SizedBox(height: 8),
             Text(
               'Your vote: ${_group.myVote!.restaurantName}',
               key: const ValueKey('my-vote'),
-              style: const TextStyle(color: Color(0xFFFFD8A5)),
+              style: const TextStyle(color: AppPalette.food),
             ),
           ],
           if (_deadlineError != null) ...[
@@ -77,15 +79,39 @@ class _ResultsPageState extends State<ResultsPage> {
               style: const TextStyle(color: Color(0xFFFFC7C7)),
             ),
           ],
-          if (!_group.isClosed && _group.isCreator) ...[
+          if (_group.isCreator) ...[
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: const ValueKey('edit-results-deadline'),
-                onPressed: _isUpdatingDeadline ? null : _editDeadline,
-                icon: const Icon(Icons.edit_calendar_rounded),
-                label: const Text('Change deadline'),
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    key: const ValueKey('edit-poll-details'),
+                    onPressed: _isDeleting ? null : _editPoll,
+                    icon: const Icon(Icons.edit_rounded),
+                    label: Text(
+                      _group.isClosed ? 'Reopen & edit' : 'Edit poll',
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppPalette.text,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('delete-poll'),
+                    onPressed: _isDeleting ? null : _deletePoll,
+                    icon: _isDeleting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Delete poll'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFFFC7C7),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -95,8 +121,11 @@ class _ResultsPageState extends State<ResultsPage> {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD8A5),
-                borderRadius: BorderRadius.circular(22),
+                color: AppPalette.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppPalette.radiusLarge),
+                border: Border.all(
+                  color: AppPalette.cyan.withValues(alpha: 0.4),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +133,7 @@ class _ResultsPageState extends State<ResultsPage> {
                   const Text(
                     'CURRENT RESTAURANT LEADER',
                     style: TextStyle(
-                      color: Color(0xFF744622),
+                      color: AppPalette.cyan,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
@@ -115,7 +144,7 @@ class _ResultsPageState extends State<ResultsPage> {
                     leadingRestaurant,
                     key: const ValueKey('leading-restaurant'),
                     style: const TextStyle(
-                      color: Color(0xFF4F2E19),
+                      color: AppPalette.text,
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                     ),
@@ -127,14 +156,14 @@ class _ResultsPageState extends State<ResultsPage> {
             const SizedBox(height: 22),
             const Text(
               'No votes have been cast yet.',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: AppPalette.textSoft),
             ),
           ],
           const SizedBox(height: 24),
           const Text(
             'RESTAURANT TALLY',
             style: TextStyle(
-              color: Colors.white,
+              color: AppPalette.text,
               fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.5,
@@ -165,8 +194,8 @@ class _ResultsPageState extends State<ResultsPage> {
                   _group.myVote == null ? 'Cast my vote' : 'Change my vote',
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+                  foregroundColor: AppPalette.cyan,
+                  side: const BorderSide(color: AppPalette.border),
                   minimumSize: const Size.fromHeight(52),
                 ),
               ),
@@ -179,7 +208,7 @@ class _ResultsPageState extends State<ResultsPage> {
                   Navigator.of(context).popUntil((route) => route.isFirst),
               child: const Text(
                 'Back to lunch home',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: AppPalette.text),
               ),
             ),
           ),
@@ -202,8 +231,9 @@ class _ResultsPageState extends State<ResultsPage> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(AppPalette.radius),
+        border: Border.all(color: AppPalette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,21 +244,21 @@ class _ResultsPageState extends State<ResultsPage> {
                 child: Text(
                   restaurant.name,
                   style: const TextStyle(
-                    color: Color(0xFF172A50),
+                    color: AppPalette.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Text(
                 '$votes ${votes == 1 ? 'vote' : 'votes'}',
-                style: const TextStyle(color: Color(0xFF52617A), fontSize: 13),
+                style: const TextStyle(color: AppPalette.cyan, fontSize: 13),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             restaurant.description,
-            style: const TextStyle(color: Color(0xFF52617A)),
+            style: const TextStyle(color: AppPalette.textSoft),
           ),
           if (imageUrl != null) ...[
             const SizedBox(height: 10),
@@ -249,60 +279,72 @@ class _ResultsPageState extends State<ResultsPage> {
             value: totalVotes == 0 ? 0 : votes / totalVotes,
             minHeight: 7,
             borderRadius: BorderRadius.circular(10),
-            color: isLeading
-                ? const Color(0xFF315EC4)
-                : const Color(0xFF8CA8DF),
-            backgroundColor: const Color(0xFFE8EDF5),
+            color: isLeading ? AppPalette.blue : AppPalette.cyan,
+            backgroundColor: AppPalette.border,
           ),
         ],
       ),
     );
   }
 
-  Future<void> _editDeadline() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _group.deadline,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+  Future<void> _editPoll() async {
+    final updated = await Navigator.of(context).push<LunchGroup>(
+      MaterialPageRoute<LunchGroup>(
+        builder: (_) => EditPollPage(store: widget.store, group: _group),
+      ),
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_group.deadline),
-    );
-    if (time == null || !mounted) return;
-    final deadline = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    if (!deadline.isAfter(DateTime.now())) {
-      setState(() => _deadlineError = 'Choose a deadline in the future.');
-      return;
+    if (updated != null && mounted) {
+      setState(() {
+        _group = updated;
+        _deadlineError = null;
+      });
+      _scheduleDeadlineRefresh();
     }
+  }
 
+  Future<void> _deletePoll() async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this poll?'),
+        content: const Text(
+          'The poll, its votes, and its notifications will be permanently removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep poll'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-poll'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete poll'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !mounted) return;
     setState(() {
-      _isUpdatingDeadline = true;
+      _isDeleting = true;
       _deadlineError = null;
     });
     try {
-      final updated = await widget.store.updateDeadline(
-        inviteCode: _group.inviteCode,
-        deadline: deadline,
-      );
+      await widget.store.deletePoll(inviteCode: _group.inviteCode);
       if (mounted) {
-        setState(() => _group = updated);
-        _scheduleDeadlineRefresh();
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } on PollImageCleanupException catch (error) {
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        messenger.showSnackBar(SnackBar(content: Text(error.message)));
       }
     } on Exception catch (error) {
       if (mounted) {
-        setState(() => _deadlineError = 'Could not change deadline: $error');
+        setState(() => _deadlineError = 'Could not delete poll: $error');
       }
     } finally {
-      if (mounted) setState(() => _isUpdatingDeadline = false);
+      if (mounted) setState(() => _isDeleting = false);
     }
   }
 

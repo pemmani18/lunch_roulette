@@ -92,6 +92,78 @@ void main() {
     },
   );
 
+  test(
+    'poll edits notify participants and keep vote identity on recast',
+    () async {
+      final store = MockGroupStore();
+      final group = await store.createGroup(
+        name: 'Lunch',
+        restaurants: const [
+          RestaurantOption(name: 'Nori House', description: 'Fresh ramen.'),
+          RestaurantOption(name: 'Green Table', description: 'Seasonal bowls.'),
+          RestaurantOption(name: 'Taco Club', description: 'Street tacos.'),
+        ],
+        deadline: futureDeadline(),
+      );
+      await store.joinGroup(inviteCode: group.inviteCode, memberName: 'Sam');
+      await store.recordVote(
+        inviteCode: group.inviteCode,
+        memberName: 'Sam',
+        restaurantName: 'Nori House',
+      );
+      final originalVoteId = group.myVote!.voteId;
+
+      final updated = await store.updatePoll(
+        inviteCode: group.inviteCode,
+        name: 'Friday lunch',
+        restaurants: [group.restaurants[1], group.restaurants[2]],
+        deadline: DateTime.now().add(const Duration(hours: 2)),
+      );
+
+      expect(updated.name, 'Friday lunch');
+      expect(updated.myVote, isNull);
+      expect(updated.voteIdForMember('Sam'), originalVoteId);
+      final notifications = await store.notifications();
+      expect(notifications, hasLength(2));
+      expect(
+        notifications.every(
+          (notification) => notification.type == 'poll_updated',
+        ),
+        isTrue,
+      );
+
+      await store.recordVote(
+        inviteCode: group.inviteCode,
+        memberName: 'Sam',
+        restaurantName: 'Green Table',
+      );
+      expect(group.myVote!.voteId, originalVoteId);
+    },
+  );
+
+  test('deleting a poll removes it and its local notifications', () async {
+    final store = MockGroupStore();
+    final group = await store.createGroup(
+      name: 'Lunch',
+      restaurants: const [
+        RestaurantOption(name: 'Nori House', description: 'Fresh ramen.'),
+        RestaurantOption(name: 'Green Table', description: 'Seasonal bowls.'),
+      ],
+      deadline: futureDeadline(),
+    );
+    await store.updatePoll(
+      inviteCode: group.inviteCode,
+      name: 'Updated lunch',
+      restaurants: group.restaurants,
+      deadline: futureDeadline(),
+    );
+
+    await store.deletePoll(inviteCode: group.inviteCode);
+
+    expect(await store.findGroup(group.inviteCode), isNull);
+    expect(await store.notifications(), isEmpty);
+  });
+
   test('closes voting at the deadline', () async {
     final store = MockGroupStore();
     final group = await store.createGroup(
